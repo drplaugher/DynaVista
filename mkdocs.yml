@@ -1,0 +1,31 @@
+site_name: DynaVista
+
+docs_dir: docs
+
+nav:
+  - Home: index.md
+  - API reference: api.md
+  - Tutorials: tutorials.md
+
+theme:
+  name: material
+
+# The API reference on api.md is generated automatically from the docstrings
+# in the dynavista source code by the mkdocstrings plugin. Because it reads the
+# real docstrings, the reference cannot drift out of sync with the code.
+# Install the docs toolchain with:  pip install -e ".[docs]"
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          options:
+            docstring_style: numpy
+            show_source: false
+            show_root_heading: true
+            show_root_full_path: false
+            show_signature_annotations: true
+            separate_signature: true
+            heading_level: 3
+            members_order: source
+            merge_init_into_class: true

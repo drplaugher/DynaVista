@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+title: "DynaVista: a stochastic discrete dynamical systems simulator for biological Boolean networks"
+message: "If you use this software, please cite it using the metadata from this file."
+type: software
+authors:
+  - family-names: Plaugher
+    given-names: Daniel
+    affiliation: "Markey Cancer Center, University of Kentucky"
+version: 0.5.0
+date-released: TBD
+license: MIT
+repository-code: "https://github.com/drplaugher/DynaVista"
+url: "https://drplaugher.github.io/DynaVista"
+keywords:
+  - Boolean networks
+  - stochastic simulation
+  - systems biology
+  - gene regulatory networks
+  - SDDS
+# NOTE: add `doi:` here once a Zenodo release DOI is minted (Phase F).

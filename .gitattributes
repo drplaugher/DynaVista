@@ -1,0 +1,18 @@
+# Default: treat everything as text, normalize line endings to LF in the repo
+* text=auto eol=lf
+
+# Text formats in this project (explicit, so nothing is misdetected)
+*.py    text eol=lf
+*.md    text eol=lf
+*.txt   text eol=lf
+*.csv   text eol=lf
+*.ipynb text eol=lf
+*.m     text eol=lf
+*.toml  text eol=lf
+*.yml   text eol=lf
+*.cff   text eol=lf
+
+# Binary formats — never normalize or diff as text
+*.png  binary
+*.pdf  binary
+*.xlsx binary
