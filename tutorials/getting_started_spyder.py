@@ -1,7 +1,7 @@
 """
 getting_started_spyder.py
 =========================
-A Spyder-friendly walkthrough of the core dynavista workflow: load a network,
+A Spyder-friendly walkthrough of the core dynavista workflow: define a network,
 run a simulation, compute its exact stationary distribution, and plot both.
 
 This mirrors tutorials/getting_started.ipynb (the full teaching notebook --
@@ -27,9 +27,6 @@ rather than plain `pytest` (avoids a common Windows PATH issue).
 
 # %% 1. Imports and sanity check
 # ---------------------------------------------------------------------------
-import importlib.util
-from pathlib import Path
-
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -40,32 +37,78 @@ import dynavista
 print("dynavista version:", dynavista.__version__)
 
 
-# %% 2. Load a real network (TLGL6)
+# %% 2. Define a network (TLGL6)
 # ---------------------------------------------------------------------------
-# TLGL6 is a 6-node published model of T-cell large granular lymphocyte
-# leukemia (apoptosis vs. survival). Its rules live in examples/TLGL6/. We
-# load that config file, then build the internal truth-table structures the
-# simulator needs.
+# TLGL6 is a 6-node published Boolean model of T-cell large granular lymphocyte
+# (T-LGL) leukemia describing how a cell commits to apoptosis (programmed cell
+# death) versus survival. It's one of the validated example networks that ship
+# with dynavista under examples/.
+#
+# A network is just three things: one Boolean update rule per node, a matching
+# list of names, and P (states per node; 2 = Boolean). We define all three
+# inline here so this script is fully self-contained -- nothing is read from an
+# external file. (dynavista CAN load these from a dynavista_config_*.py file
+# instead, which is handy for real projects; we show that in cell 6b and
+# confirm it gives the same result.)
+#
+# The rules are written as GF(2) polynomials (the MATLAB/SMATA form, where '+'
+# is XOR and '*' is AND, mod 2). That notation is compact but hard to read, so
+# we also list an equivalent readable Boolean form (!, &, | for NOT, AND, OR)
+# and print them side by side. Both forms describe identical logic.
 
-for candidate in (Path.cwd(), Path.cwd().parent):
-    tlgl6_dir = candidate / "examples" / "TLGL6"
-    if tlgl6_dir.exists():
-        break
-else:
-    raise FileNotFoundError(
-        "Could not find examples/TLGL6 -- run from the repo root or tutorials/."
-    )
+NETWORK_NAME = "TLGL6 Network"
 
-spec = importlib.util.spec_from_file_location("cfg_tlgl6", tlgl6_dir / "dynavista_config_TLGL6.py")
-cfg = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(cfg)
+NODE_NAMES = [
+    "S1P",        # x1  pro-survival signal
+    "FLIP",       # x2  anti-apoptotic brake
+    "FAS",        # x3  death receptor (input)
+    "Ceramide",   # x4  pro-apoptotic lipid
+    "DISC",       # x5  death-inducing complex
+    "Apoptosis",  # x6  phenotype output
+]
 
-print(f"Network: {cfg.NETWORK_NAME}")
-print(f"Nodes:   {cfg.NODE_NAMES}")
-print(f"Rules:   {len(cfg.RULES)} update rules, p={cfg.P}")
+# One update rule per node, in the same order as NODE_NAMES.
+# GF(2) polynomial form: '+' is XOR, '*' is AND, arithmetic is mod 2.
+RULES = [
+    "x4*x6+x4+x6+1",                          # x1  S1P
+    "x5*x6+x5+x6+1",                          # x2  FLIP
+    "x1*x6+x1+x6+1",                          # x3  FAS
+    "x1*x3*x6+x1*x3+x3*x6+x3",               # x4  Ceramide
+    "x2*x3*x4*x6+x2*x3*x4+x2*x3*x6+x3*x4*x6+x2*x3+x3*x4+x3*x6+x4*x6+x3+x4",  # x5  DISC
+    "x5*x6+x5+x6",                            # x6  Apoptosis
+]
 
-varF, nv, F = sdds_build(cfg.RULES, cfg.NODE_NAMES, p=cfg.P)
-n = len(cfg.NODE_NAMES)
+# Simulation parameters (defined here so nothing depends on an external file).
+P          = 2      # states per node (2 = Boolean)
+PROPENSITY = 0.9    # per-node update probability
+NSTEPS     = 20     # SDDS time steps
+NINS       = 3000   # independent random trajectories to average over
+
+# The same six rules written in readable Boolean form (!, &, | = NOT, AND, OR),
+# easier for novice readers than the polynomials above. Logic is identical.
+RULES_BOOLEAN = [
+    "(!x4) & (!x6)",                 # x1  S1P
+    "(!x5) & (!x6)",                 # x2  FLIP
+    "(!x1) & (!x6)",                 # x3  FAS
+    "x3 & (!x1) & (!x6)",            # x4  Ceramide
+    "(x4 | (x3 & (!x2))) & (!x6)",   # x5  DISC
+    "x5 | x6",                       # x6  Apoptosis
+]
+
+print(f"Network: {NETWORK_NAME}")
+print(f"Nodes:   {NODE_NAMES}")
+print(f"Rules:   {len(RULES)} update rules, p={P}")
+
+print("\nUpdate rules (GF(2) polynomial  |  readable Boolean):")
+_w  = max(len(name) for name in NODE_NAMES)
+_pw = max(len(r) for r in RULES)
+for _i, (_name, _poly, _bool) in enumerate(zip(NODE_NAMES, RULES, RULES_BOOLEAN), start=1):
+    print(f"  x{_i}  {_name:<{_w}} = {_poly:<{_pw}}   =  {_bool}")
+
+# Build the internal truth-table structures the simulator needs.
+varF, nv, F = sdds_build(RULES, NODE_NAMES, p=P)
+n = len(NODE_NAMES)
+print(f"\nBuilt SDDS structures for {n} nodes.")
 
 
 # %% 3. Run a stochastic simulation
@@ -75,17 +118,17 @@ n = len(cfg.NODE_NAMES)
 # node ON. `c` is the propensity matrix: how likely each node's rule fires at
 # a given step (what makes SDDS stochastic rather than deterministic Boolean).
 
-c = cfg.PROPENSITY * np.ones((2, n))
+c = PROPENSITY * np.ones((2, n))
 
 Y, My = simulate(
-    F, varF, nv, p=cfg.P, c=c,
-    nsteps=cfg.NSTEPS,
-    nins=cfg.NINS,
+    F, varF, nv, p=P, c=c,
+    nsteps=NSTEPS,
+    nins=NINS,
     seed=0,   # fixed seed -> reproducible
 )
 
-print(f"Endpoint (fraction ON per node after {cfg.NSTEPS} steps):")
-for name, val in zip(cfg.NODE_NAMES, Y[:, -1]):
+print(f"Endpoint (fraction ON per node after {NSTEPS} steps):")
+for name, val in zip(NODE_NAMES, Y[:, -1]):
     print(f"  {name:<12} {val:.3f}")
 
 
@@ -95,8 +138,8 @@ for name, val in zip(cfg.NODE_NAMES, Y[:, -1]):
 # into an attractor.
 
 fig1 = plot_simulation(
-    Y, cfg.NODE_NAMES,
-    title=f"{cfg.NETWORK_NAME} -- Wild-Type Simulation",
+    Y, NODE_NAMES,
+    title=f"{NETWORK_NAME} -- Wild-Type Simulation",
     show=False,
 )
 plt.show()
@@ -110,7 +153,7 @@ plt.show()
 # is damped with a little uniform noise (g=0.9), guaranteeing a unique
 # stationary distribution.
 
-A = multistate_A(F, varF, nv, c, p=cfg.P)
+A = multistate_A(F, varF, nv, c, p=P)
 G = google_matrix(A, g=0.9)
 pi = stationary_distribution(G)
 
@@ -124,11 +167,51 @@ print(f"pi has {len(pi)} entries and sums to {pi.sum():.6f}")
 # apoptosis and survival.
 
 fig2 = plot_stationary_distribution(
-    pi, n, p=cfg.P, top_k=10, node_names=cfg.NODE_NAMES,
-    title=f"{cfg.NETWORK_NAME} -- Exact Stationary Distribution (top 10 states)",
+    pi, n, p=P, top_k=10, node_names=NODE_NAMES,
+    title=f"{NETWORK_NAME} -- Exact Stationary Distribution (top 10 states)",
     show=False,
 )
 plt.show()
+
+
+# %% 6b. The shortcut: load the same network from a config file
+# ---------------------------------------------------------------------------
+# Everything above defined the network inline so you could see every piece.
+# For real projects that gets repetitive, so dynavista lets you keep the same
+# RULES / NODE_NAMES / P (plus simulation settings) in a dynavista_config_*.py
+# file and load them in one step. The example networks ship with such a file.
+#
+# This cell loads examples/TLGL6/dynavista_config_TLGL6.py and asserts it
+# matches the values we typed by hand -- i.e. the inline script and the config
+# file describe the SAME network. The config route and the inline route are
+# interchangeable; everything above works unchanged with either.
+
+import importlib.util
+from pathlib import Path
+
+# Find the TLGL6 example folder whether we're run from the repo root or tutorials/.
+for candidate in (Path.cwd(), Path.cwd().parent):
+    tlgl6_dir = candidate / "examples" / "TLGL6"
+    if tlgl6_dir.exists():
+        break
+else:
+    raise FileNotFoundError(
+        "Could not find examples/TLGL6 -- run from the repo root or tutorials/."
+    )
+
+spec = importlib.util.spec_from_file_location("cfg_tlgl6", tlgl6_dir / "dynavista_config_TLGL6.py")
+cfg = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(cfg)
+
+print(f"Loaded config: {cfg.NETWORK_NAME}")
+print(f"  RULES match inline definition:      {cfg.RULES == RULES}")
+print(f"  NODE_NAMES match inline definition: {cfg.NODE_NAMES == NODE_NAMES}")
+print(f"  P matches inline definition:        {cfg.P == P}")
+
+assert cfg.RULES == RULES
+assert cfg.NODE_NAMES == NODE_NAMES
+assert cfg.P == P
+print("\nConfig network matches the inline tutorial network.")
 
 
 # %% 7. Build your own network (template -- edit and re-run)
@@ -137,7 +220,7 @@ plt.show()
 # and P (2 for Boolean). Rule syntax accepts symbolic (&, |, !), word form
 # (AND, OR, NOT), or GF(2) polynomial (MATLAB/SMATA) form, mixed freely.
 # Once you have RULES/NODE_NAMES/P, everything above works the same way; just
-# swap these three in for cfg.RULES / cfg.NODE_NAMES / cfg.P.
+# swap these three in.
 
 MY_RULES = [
     "!x3",       # x1 ON when x3 is OFF
