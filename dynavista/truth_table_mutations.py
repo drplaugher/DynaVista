@@ -11,7 +11,76 @@ both mutation analysis and therapeutic control simulations.
 """
 
 import numpy as np
+from dataclasses import dataclass, replace
 from .utils import dec2multistate, multistate2dec
+
+
+@dataclass(eq=False)
+class SDDS:
+    """
+    An SDDS model: the truth-table structures from sdds_build, bundled into one
+    object so they can be threaded through a workflow and perturbed with
+    ``fix_node`` / ``fix_edge`` without passing ``F``, ``nv``, ``varF`` and
+    ``p`` by hand every time.
+
+    Build it directly from rules::
+
+        model = SDDS.build(RULES, NODE_NAMES)           # p defaults to 2
+
+    or wrap tables you already have from sdds_build::
+
+        varF, nv, F = sdds_build(RULES, NODE_NAMES, p=2)
+        model = SDDS(F, nv, varF, p=2, node_names=NODE_NAMES)
+
+    Nodes and edges can then be addressed either by 1-indexed number or by node
+    name (names are resolved against ``node_names``)::
+
+        mut  = fix_node(model, [("KRAS", 1), ("LKB1", 0)])   # mutant background
+        test = fix_node(mut, "MEK", 0)                        # a control to test
+        edge = fix_edge(model, "RAF", "MEK", 0)              # an edge control
+
+    Each call returns a new ``SDDS``; the original is left unchanged. The raw
+    tables remain available as ``model.F``, ``model.varF``, ``model.nv`` and
+    ``model.p`` for ``simulate`` / Markov analysis.
+
+    Attributes
+    ----------
+    F : np.ndarray, shape (p^MAXnv, n)
+        Truth table.
+    nv : np.ndarray, shape (n,)
+        Number of inputs per node.
+    varF : np.ndarray, shape (MAXnv, n)
+        Input variable indices (1-indexed; unused = -1).
+    p : int
+        Number of discrete states (default 2 for Boolean).
+    node_names : tuple of str
+        Node names, in node order. Optional, but required to address nodes or
+        edges by name rather than by number.
+    """
+
+    F: np.ndarray
+    nv: np.ndarray
+    varF: np.ndarray
+    p: int = 2
+    node_names: tuple = ()
+
+    @classmethod
+    def build(cls, rules, node_names, p: int = 2) -> "SDDS":
+        """Build an SDDS model from rule strings (wraps ``sdds_build``)."""
+        from .sdds_build import sdds_build  # local import avoids a cycle
+        varF, nv, F = sdds_build(rules, node_names, p=p)
+        return cls(F=F, nv=nv, varF=varF, p=p, node_names=tuple(node_names))
+
+    def _resolve(self, node) -> int:
+        """Map a node given as a 1-indexed int or a name string to its 1-indexed number."""
+        if isinstance(node, (int, np.integer)):
+            return int(node)
+        try:
+            return list(self.node_names).index(node) + 1
+        except ValueError:
+            raise ValueError(
+                f"Unknown node name {node!r}. Known node names: {list(self.node_names)}"
+            )
 
 
 def delete_edge(
@@ -207,7 +276,55 @@ def apply_mutations(
 # Simple node fix: direct F column overwrite (preferred for pre-build use)
 # ---------------------------------------------------------------------------
 
-def fix_node(
+def fix_node(model_or_F, *args, **kwargs):
+    """
+    Fix one or more nodes to a constant value (mutation or control).
+
+    This is the direct equivalent of replacing a rule inline before building,
+    e.g. MATLAB: f(3) = 1. It locks a node's own output to v; downstream nodes
+    keep reading that node's state, so the perturbation propagates through the
+    dynamics the way a real mutation or control does. (Use delete_node only for
+    the structural variant that also rewires downstream truth tables.)
+
+    Two calling styles:
+
+    1. SDDS model (recommended) -- one node or many, by number or name::
+
+        model = SDDS.build(RULES, NODE_NAMES)
+        m1 = fix_node(model, 3, 1)                      # node 3 -> 1
+        m2 = fix_node(model, "KRAS", 1)                 # same, by name
+        m3 = fix_node(model, [("KRAS", 1), ("LKB1", 0)])  # several at once
+
+       Returns a new ``SDDS`` (the input is unchanged).
+
+    2. Legacy arrays -- ``fix_node(F, nv, p, node, v)`` with a 1-indexed node::
+
+        FF = fix_node(F, nv, p=2, node=3, v=1)
+
+       Returns the modified truth table ``F``. Kept so existing code and the
+       parity scripts keep working unchanged.
+
+    Examples
+    --------
+    >>> m = fix_node(model, [("KRAS", 1), ("LKB1", 0)])  # mutant background
+    >>> m = fix_node(m, "MEK", 0)                         # a control to test
+    >>> FF = fix_node(F, nv, p=2, node=3, v=1)            # legacy form
+    """
+    if isinstance(model_or_F, SDDS):
+        return _fix_node_sdds(model_or_F, *args, **kwargs)
+    return _fix_node_column(model_or_F, *args, **kwargs)
+
+
+def _fix_node_sdds(model: "SDDS", target, v: int = None) -> "SDDS":
+    """SDDS form of fix_node: target is (node, v) single or a list of (node, v) pairs."""
+    pairs = target if isinstance(target, list) else [(target, v)]
+    FF = model.F.copy()
+    for node, val in pairs:
+        FF = _fix_node_column(FF, model.nv, model.p, model._resolve(node), val)
+    return replace(model, F=FF)
+
+
+def _fix_node_column(
     F: np.ndarray,
     nv: np.ndarray,
     p: int,
@@ -215,21 +332,7 @@ def fix_node(
     v: int,
 ) -> np.ndarray:
     """
-    Fix a node to a constant value by overwriting its F column.
-
-    This is the direct Python equivalent of replacing a rule inline before
-    calling sdds_build, e.g. MATLAB: f(3) = 1.
-
-    Simpler and faster than delete_node for single-node mutations/controls
-    because it does not remap downstream truth tables -- it simply locks
-    the node's own output to v. Downstream nodes still receive the stochastic
-    output of this node, but since it always evaluates to v, the effect
-    propagates naturally through simulation.
-
-    Use delete_node when you need to also remove the structural influence of
-    a node from all downstream truth tables (edge-level rewiring).
-    Use fix_node when you want to lock a node's expression to v (the common
-    case for mutations and therapeutic controls).
+    Fix a node to constant v by overwriting its F column (the legacy core).
 
     Parameters
     ----------
@@ -248,11 +351,6 @@ def fix_node(
     -------
     FF : np.ndarray
         Modified truth table with node column set to constant v.
-
-    Examples
-    --------
-    >>> FF = fix_node(F, nv, p=2, node=3, v=1)   # KRAS = 1 (mutation)
-    >>> FF = fix_node(F, nv, p=2, node=9, v=0)   # RAFi (inhibition)
     """
     FF = F.copy()
     node_idx = node - 1
@@ -301,3 +399,48 @@ def fix_nodes(
     for node, v in node_value_pairs:
         FF = fix_node(FF, nv, p, node, v)
     return FF
+
+
+def fix_edge(model: "SDDS", tail_or_list, head=None, v: int = None) -> "SDDS":
+    """
+    Fix one or more edges to a constant value (pathway agonist / inhibitor).
+
+    The edge counterpart of fix_node: it forces the influence of ``tail`` on
+    ``head`` to behave as if ``tail`` were always ``v``. An edge has no state of
+    its own, so this is inherently a structural operation (the same computation
+    as ``delete_edge`` / MATLAB ``TruthTable_del_a_temp``) -- there is only one
+    sensible way to control an edge.
+
+    Takes an SDDS model and addresses nodes by number or name, one edge or many::
+
+        model = SDDS.build(RULES, NODE_NAMES)
+        e1 = fix_edge(model, 5, 7, 0)                     # edge 5 -> 7 held at 0
+        e2 = fix_edge(model, "RAF", "MEK", 0)             # same, by name
+        e3 = fix_edge(model, [(5, 7, 0), ("RAF", "MEK", 1)])  # several at once
+
+    Returns a new ``SDDS``; the input is unchanged. For the legacy array form
+    use ``delete_edge(F, nv, varF, p, tail, head, v)``.
+
+    Parameters
+    ----------
+    model : SDDS
+        The model to perturb.
+    tail_or_list : int or str, or list of (tail, head, v)
+        A single edge's tail (with ``head`` and ``v`` given), or a list of
+        ``(tail, head, v)`` triples. Tail/head may be 1-indexed ints or names.
+    head : int or str, optional
+        Head node, for the single-edge form.
+    v : int, optional
+        Value to fix the edge at (0 or 1), for the single-edge form.
+
+    Returns
+    -------
+    SDDS
+        A new model with the edge(s) fixed.
+    """
+    triples = tail_or_list if isinstance(tail_or_list, list) else [(tail_or_list, head, v)]
+    FF = model.F.copy()
+    for tail, hd, val in triples:
+        FF = delete_edge(FF, model.nv, model.varF, model.p,
+                         model._resolve(tail), model._resolve(hd), val)
+    return replace(model, F=FF)

@@ -9,6 +9,32 @@ Direct Python ports of:
 import numpy as np
 
 
+def unpack_model(obj):
+    """If ``obj`` is an SDDS-like model, return its structural tables; else None.
+
+    Lets the simulation/analysis entry points (``simulate``, ``multistate_A``,
+    ``stationary_distribution_sampled``, ``sweep_single_nodes``) accept either an
+    ``SDDS`` model object as their first argument or the legacy raw-array form,
+    using the same first-argument dispatch as ``fix_node`` / ``fix_edge``.
+
+    Detection is duck-typed (an ``F``/``varF``/``nv``/``p`` bundle), so it works
+    without importing ``SDDS`` here and never matches a raw ``F`` ndarray.
+
+    Returns
+    -------
+    tuple or None
+        ``(F, varF, nv, p, node_names)`` when ``obj`` is a model
+        (``node_names`` is a list, or None when the model carries none);
+        ``None`` for a raw array, so the caller keeps its legacy path.
+    """
+    if (hasattr(obj, "F") and hasattr(obj, "varF")
+            and hasattr(obj, "nv") and hasattr(obj, "p")
+            and not isinstance(obj, np.ndarray)):
+        nn = getattr(obj, "node_names", None)
+        return obj.F, obj.varF, obj.nv, obj.p, (list(nn) if nn else None)
+    return None
+
+
 def dec2multistate(y: int, p: int, n: int) -> np.ndarray:
     """
     Convert a decimal state index to a length-n base-p state vector.

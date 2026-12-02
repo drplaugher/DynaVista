@@ -30,6 +30,7 @@ from openpyxl.styles import Font, PatternFill, Alignment
 
 from .sdds_build import sdds_build
 from .sdds_sim import simulate
+from .sdds_next_state import build_lookup, bn_next_state_fast
 from .truth_table_mutations import fix_nodes
 from .attr_search import load_attractors_csv
 from .plotting import plot_simulation, plot_attractor_basins, set_publication_style
@@ -155,6 +156,23 @@ def _apply_overrides(F: np.ndarray, nv: np.ndarray, p: int,
     return fix_nodes(F, nv, p, node_value_pairs=list(overrides.items()))
 
 
+def _background_label(background: dict, node_names: list) -> str:
+    """Build a short filesystem-safe label for a mutation background.
+
+    {12: 1} with node 12 named 'KRAS' -> 'KRAS_ON'
+    {12: 1, 5: 0}                      -> 'KRAS_ON_TP53_OFF'
+    Falls back to 'xNODE' when no name is available.
+    """
+    parts = []
+    for node_id, val in background.items():
+        if node_names and 1 <= node_id <= len(node_names):
+            name = node_names[node_id - 1]
+        else:
+            name = f"x{node_id}"
+        parts.append(f"{name}_{'ON' if val else 'OFF'}")
+    return "_".join(parts) if parts else "wildtype"
+
+
 # ---------------------------------------------------------------------------
 # Main pipeline runner
 # ---------------------------------------------------------------------------
@@ -232,12 +250,19 @@ def run_from_config(
     sweep_values    = getattr(cfg, "SWEEP_VALUES", [0, 1])
     sweep_nins      = getattr(cfg, "SWEEP_NINS", 500)
     sweep_nodes     = getattr(cfg, "SWEEP_NODES", None)
+    sweep_background = getattr(cfg, "SWEEP_BACKGROUND", {}) or {}
 
     run_stationary  = getattr(cfg, "RUN_STATIONARY", False)
     sd_n_samples    = getattr(cfg, "SD_N_SAMPLES", 10000)
     sd_nsteps       = getattr(cfg, "SD_NSTEPS", 300)
     sd_g            = getattr(cfg, "SD_G", 0.85)
     sd_top_k        = getattr(cfg, "SD_TOP_K", 10)
+    # Largest state count (p**n) for which the exact transition matrix is built.
+    # At/below this, run_from_config uses the exact MATLAB-matching method;
+    # above it, the sampled estimator. 2**12 = 4096 (n <= 12 Boolean) keeps the
+    # exact build within practical time and memory, matching the warning
+    # threshold in markov.multistate_A.
+    sd_exact_max_states = getattr(cfg, "SD_EXACT_MAX_STATES", 2 ** 12)
 
     control_on_mut  = getattr(cfg, "CONTROL_ON_MUTATIONS", False)
     plot_cfg        = getattr(cfg, "PLOT_CONFIG", None)
@@ -317,11 +342,22 @@ def run_from_config(
             for label, val in phenotype.items():
                 print(f"    {label:<25} {val:.4f}")
 
-        # AttrSearch (if CSV provided)
+        # AttrSearch (if CSV provided). attr_search matches simulation endpoints
+        # to the supplied attractors (the columns of ATTRACTOR_CSV, i.e.
+        # attractors_<model>.csv) and is only valid on NOISE-FREE trajectories.
+        # When the phenotype simulation above used noise, run a dedicated
+        # noise-free ensemble just for attractor matching so the basins and the
+        # attractor summary are always produced and valid.
         AttrFreq, AttrSummary = None, None
-        if Attrs is not None and noise == 0.0:
+        if Attrs is not None:
             from .attr_search import attr_search, summarize_attractors
-            FndAttr, AttrFreq = attr_search(nins, n, Natt, My, Attrs)
+            if noise == 0.0:
+                My_attr = My
+            else:
+                _, My_attr = simulate(F_cond, varF, nv, p=p, c=c,
+                                      nsteps=nsteps, nins=nins, noise=0.0,
+                                      n_jobs=n_jobs, seed=seed)
+            FndAttr, AttrFreq = attr_search(nins, n, Natt, My_attr, Attrs)
             AttrSummary = summarize_attractors(AttrFreq, nins)
 
         # Figures — trajectory only (endpoint reads go to workbook below)
@@ -332,9 +368,23 @@ def run_from_config(
                         save_path=tp, show=_show_figs,
                         plot_cfg=plot_cfg)
 
+        if AttrSummary is not None:
+            # Write the sorted count/frequency table to disk (readable output).
+            summ_path = output_dir / f"{safe_name}_attractor_summary.csv"
+            AttrSummary.to_csv(summ_path, index=False)
+            if verbose:
+                nz = AttrSummary[AttrSummary["Count"] > 0]
+                print(f"    Attractors reached ({len(nz)} of {Natt}):")
+                for _, row in nz.iterrows():
+                    print(f"      {row['Attractor']:<12} "
+                          f"{int(row['Count']):>6}  ({row['Frequency (%)']:.1f}%)")
+                print(f"    Attractor summary -> {summ_path}")
+
         if AttrFreq is not None and _save_figs:
             ap = output_dir / f"{safe_name}_basins.png"
+            n_matched = int((FndAttr.sum(axis=1) > 0).sum())
             plot_attractor_basins(AttrFreq, nins,
+                                  n_matched=n_matched,
                                   title=f"{network_name} - {cond_name}",
                                   save_path=ap, show=_show_figs,
                                   plot_cfg=plot_cfg)
@@ -348,27 +398,76 @@ def run_from_config(
 
     # - Sweep -----------------------------
     if run_sweep:
-        if verbose:
-            print("[DynaVista] Running single-node sweep...")
         from .sweep import sweep_single_nodes, compute_delta, plot_sweep_heatmap
         phen_indices = [ni for ni, _ in phenotype_nodes]
         phen_labels  = [lbl for _, lbl in phenotype_nodes]
+
+        # Sweep background: if SWEEP_BACKGROUND is set (e.g. {KRAS: 1}), the
+        # sweep runs on top of that fixed mutant background instead of wildtype.
+        # The background nodes are held fixed in EVERY run, the sweep perturbs
+        # each remaining node one at a time, and all deltas are measured against
+        # the unperturbed *background* baseline (not true wildtype). Clamped
+        # background nodes are excluded from the swept set so we don't fight the
+        # clamp. SWEEP_BACKGROUND = {} (default) reproduces the wildtype sweep.
+        if sweep_background:
+            bg_label = _background_label(sweep_background, node_names)
+            F_sweep  = _apply_overrides(F_wt, nv, p, sweep_background)
+            baseline_label = f"{bg_label}_baseline"
+            tag = "_" + bg_label
+            # Exclude clamped nodes from the swept set.
+            bg_ids = set(sweep_background.keys())
+            if sweep_nodes is None:
+                nodes_for_sweep = [i for i in range(1, len(rules) + 1)
+                                   if i not in bg_ids]
+            else:
+                nodes_for_sweep = [i for i in sweep_nodes if i not in bg_ids]
+        else:
+            bg_label = "wildtype"
+            F_sweep  = F_wt
+            baseline_label = "wildtype"
+            tag = ""
+            nodes_for_sweep = sweep_nodes
+
+        if verbose:
+            if sweep_background:
+                print(f"[DynaVista] Running single-node sweep on background: "
+                      f"{bg_label} ({len(nodes_for_sweep)} nodes)...")
+            else:
+                print("[DynaVista] Running single-node sweep (wildtype)...")
+
         df_sweep = sweep_single_nodes(
-            F_wt, varF, nv, p=p, c=c,
+            F_sweep, varF, nv, p=p, c=c,
             node_names=node_names,
             phenotype_nodes=phen_indices,
             phenotype_labels=phen_labels,
             nsteps=nsteps, nins=sweep_nins,
             noise=noise, values=sweep_values,
-            nodes_to_sweep=sweep_nodes,
+            nodes_to_sweep=nodes_for_sweep,
             n_jobs=n_jobs, seed=seed, verbose=verbose,
         )
-        df_delta = compute_delta(df_sweep, phen_labels)
-        results["_sweep"] = {"raw": df_sweep, "delta": df_delta}
+
+        # Relabel the auto-generated baseline row so it names the true reference.
+        if baseline_label != "wildtype":
+            df_sweep.loc[df_sweep["NodeName"] == "wildtype",
+                         "NodeName"] = baseline_label
+
+        df_delta = compute_delta(df_sweep, phen_labels,
+                                 wt_row_label=baseline_label)
+        results["_sweep"] = {"raw": df_sweep, "delta": df_delta,
+                             "background": sweep_background,
+                             "baseline_label": baseline_label}
+        # Write readable CSVs (named by background when one is set).
+        raw_path   = output_dir / f"sweep_raw{tag}.csv"
+        delta_path = output_dir / f"sweep_delta{tag}.csv"
+        df_sweep.to_csv(raw_path, index=False)
+        df_delta.to_csv(delta_path, index=False)
+        if verbose:
+            print(f"  Baseline for deltas: {baseline_label}")
+            print(f"  Sweep tables -> {raw_path}, {delta_path}")
         if _save_figs:
             plot_sweep_heatmap(df_delta, phen_labels, delta=True,
-                               title=f"{network_name} - Sweep",
-                               save_path=output_dir / "sweep_heatmap.png",
+                               title=f"{network_name} - Sweep ({bg_label})",
+                               save_path=output_dir / f"sweep_heatmap{tag}.png",
                                show=_show_figs)
         if verbose:
             print(f"  Sweep complete: {len(df_sweep)} conditions")
@@ -385,26 +484,44 @@ def run_from_config(
     if run_stationary:
         if verbose:
             print("[DynaVista] Running stationary distribution analysis...")
-        from .markov import stationary_distribution_sampled
+        # For networks small enough to enumerate (p**n states fit in the exact
+        # p**n x p**n transition matrix), use the exact stochastic SDDS chain:
+        # multistate_A -> google_matrix -> stationary_distribution. This is the
+        # path validated element-for-element against MATLAB, so run_from_config
+        # reports the MATLAB-matching distribution wherever it is feasible.
+        # Above that size the exact matrix is infeasible, so fall back to the
+        # scalable sampled estimator (an attractor-ranking heuristic that does
+        # NOT reproduce exact SDDS probabilities — see markov.py).
+        n_nodes = len(nv)
+        exact_feasible = (p ** n_nodes) <= sd_exact_max_states
         sd_results = {}
         for cond_name, overrides in all_conditions:
             F_cond = _apply_overrides(F_wt, nv, p, overrides)
-            sd_results[cond_name] = stationary_distribution_sampled(
-                F_cond, varF, nv, p=p,
-                node_names=node_names,
-                n_samples=sd_n_samples,
-                nsteps=sd_nsteps,
-                g=sd_g,
-                top_k=sd_top_k,
-                seed=seed,
-            )
+            if exact_feasible:
+                sd_results[cond_name] = _exact_stationary(
+                    F_cond, varF, nv, c, p=p,
+                    node_names=node_names, g=sd_g, top_k=sd_top_k,
+                )
+            else:
+                from .markov import stationary_distribution_sampled
+                sd_results[cond_name] = stationary_distribution_sampled(
+                    F_cond, varF, nv, p=p,
+                    node_names=node_names,
+                    n_samples=sd_n_samples,
+                    nsteps=sd_nsteps,
+                    g=sd_g,
+                    top_k=sd_top_k,
+                    seed=seed,
+                )
             if verbose:
                 top = sd_results[cond_name]["top_states"]
-                print(f"  {cond_name}: {sd_results[cond_name]['n_states_visited']} states visited, "
-                      f"top state p={top[0]['probability']:.4f} ({top[0]['type']})")
+                method = sd_results[cond_name]["method"]
+                print(f"  {cond_name}: {sd_results[cond_name]['n_states_visited']} states, "
+                      f"top state p={top[0]['probability']:.4f} ({top[0]['type']}) [{method}]")
         _write_stationary_workbook(
             sd_results, node_names,
             output_dir / "stationary_distribution.xlsx",
+            p=p,
         )
         results["_stationary"] = sd_results
         if verbose:
@@ -509,22 +626,101 @@ def _write_endpoint_workbook(
     wb.save(path)
 
 
+def _exact_stationary(
+    F: np.ndarray,
+    varF: np.ndarray,
+    nv: np.ndarray,
+    c: np.ndarray,
+    p: int,
+    node_names: list,
+    g: float,
+    top_k: int,
+) -> dict:
+    """
+    Exact stochastic-SDDS stationary distribution for a small network.
+
+    Builds the full p**n transition matrix (multistate_A), applies Google
+    damping (google_matrix), and solves for the stationary distribution
+    (stationary_distribution) — the path validated element-for-element against
+    the MATLAB SMATA/BNPBN reference. Returns the same dict shape as
+    markov.stationary_distribution_sampled so the workbook writer and summary
+    print consume either interchangeably.
+    """
+    from .markov import multistate_A, google_matrix, stationary_distribution
+    from .utils import dec2multistate
+
+    n = len(nv)
+    A = multistate_A(F, varF, nv, c, p=p)
+    G = google_matrix(A, g=g)
+    pi = stationary_distribution(G)
+
+    order = np.argsort(pi)[::-1]
+    lookup = build_lookup(varF, nv, p)
+
+    top_states = []
+    for rank, s0 in enumerate(order[:top_k], start=1):
+        vec = tuple(int(v) for v in dec2multistate(int(s0), p, n))
+        nxt = bn_next_state_fast(np.asarray(vec, dtype=np.int32), F, lookup, n)
+        is_fp = tuple(int(v) for v in nxt) == vec
+        top_states.append({
+            "rank": rank,
+            "state": vec,
+            "state_labels": {node_names[i]: vec[i] for i in range(n)},
+            "probability": float(pi[s0]),
+            "type": "fixed_point" if is_fp else "non_fixed_point",
+        })
+
+    return {
+        "stationary_dist": {
+            tuple(int(v) for v in dec2multistate(int(s0), p, n)): float(pi[s0])
+            for s0 in range(len(pi))
+        },
+        "top_states": top_states,
+        "n_states_visited": int(p ** n),
+        "method": "exact_google",
+    }
+
+
+# Above this node count the 1-indexed decimal state id exceeds ~18 digits and
+# is no longer a usable label, so the Decimal column is written as "NaN" and the
+# node columns carry the state. (At n=60 the id is already ~18 digits.)
+_DECIMAL_MAX_NODES = 60
+
+
+def _state_to_decimal(state, p: int) -> int:
+    """
+    1-indexed decimal id of a base-p state vector, using Python big-ints.
+
+    Matches the multistate2dec convention (most-significant node first,
+    +1 for 1-indexing) but is arbitrary-precision, so it stays correct for
+    large networks where the numpy-based multistate2dec overflows int64.
+    """
+    n = len(state)
+    dec = 0
+    for i, v in enumerate(state):
+        dec += int(v) * (p ** (n - 1 - i))
+    return dec + 1
+
+
 def _write_stationary_workbook(
     sd_results: dict,
     node_names: list,
     path: Path,
+    p: int = 2,
 ) -> None:
     """
     Write stationary distribution workbook.
 
     One sheet per condition. Layout:
-        Row 1 header: Rank | Probability | node1 | node2 | ... | nodeN
-        Data rows:    rank | probability | exact state values (0 or 1),
-                      one row per top-ranked state
+        Row 1 header: Rank | Probability | Decimal | node1 | ... | nodeN | Method
+        Data rows:    rank | probability | decimal id | state values (0/1) |
+                      method, one row per top-ranked state
 
     Each row is a distinct observed state with its occupation-time probability.
-    Values are exact — 0 (OFF) or 1 (ON) — no cycling annotation needed,
-    as each rank corresponds to a specific snapshot of the Markov chain.
+    The node state values are exact 0 (OFF) / 1 (ON). The Method column names
+    how the probability was obtained — "exact" (full Google-matrix stationary
+    solve) or "sampled heuristic" (trajectory-sampled estimate) — so a sampled
+    estimate is never read as an exact value.
     """
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
@@ -532,14 +728,22 @@ def _write_stationary_workbook(
 
     n = len(node_names)
 
+    # Human-readable name for the method the pipeline recorded on each result.
+    _method_label = {
+        "exact_google": "exact",
+        "sampling_google": "sampled heuristic",
+    }
+
     for cond_name, sd in sd_results.items():
         sheet_name = cond_name[:31]
         ws = wb.create_sheet(title=sheet_name)
 
         top_states = sd["top_states"]
+        method = sd.get("method", "")
+        method_text = _method_label.get(method, method or "unknown")
 
         # Header row
-        headers = ["Rank", "Probability"] + node_names
+        headers = ["Rank", "Probability", "Decimal"] + node_names + ["Method"]
         for col, header in enumerate(headers, start=1):
             cell = ws.cell(row=1, column=col, value=header)
             cell.fill = fill
@@ -550,14 +754,31 @@ def _write_stationary_workbook(
         for row_i, s in enumerate(top_states, start=2):
             ws.cell(row=row_i, column=1, value=s["rank"])
             ws.cell(row=row_i, column=2, value=round(s["probability"], 6))
-            for col_i, v in enumerate(s["state"], start=3):
+            # 1-indexed decimal state id, computed with exact Python big-ints.
+            # multistate2dec uses numpy int64 (p**k with k up to n-1), which
+            # silently overflows past ~63 nodes and yields a wrong/negative id;
+            # _state_to_decimal below is arbitrary-precision and never overflows.
+            # Above _DECIMAL_MAX_NODES the id is a >18-digit number that is not
+            # human-usable as a label, so we write "NaN" and rely on the node
+            # columns instead. Below that, small ids stay numeric.
+            if n > _DECIMAL_MAX_NODES:
+                ws.cell(row=row_i, column=3, value="NaN")
+            else:
+                ws.cell(row=row_i, column=3, value=_state_to_decimal(s["state"], p))
+            for col_i, v in enumerate(s["state"], start=4):
                 ws.cell(row=row_i, column=col_i, value=int(v))
+            # Method column (trailing): names exact vs sampled heuristic.
+            ws.cell(row=row_i, column=n + 4, value=method_text)
 
         ws.column_dimensions["A"].width = 8
         ws.column_dimensions["B"].width = 14
-        for col_i in range(3, n + 3):
+        ws.column_dimensions["C"].width = 12
+        for col_i in range(4, n + 4):
             ws.column_dimensions[
                 openpyxl.utils.get_column_letter(col_i)
-            ].width = max(10, len(node_names[col_i - 3]) + 2)
+            ].width = max(10, len(node_names[col_i - 4]) + 2)
+        ws.column_dimensions[
+            openpyxl.utils.get_column_letter(n + 4)
+        ].width = 18
 
     wb.save(path)

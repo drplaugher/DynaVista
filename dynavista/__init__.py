@@ -36,7 +36,9 @@ from .sdds_sim import sdds_sim, sdds_sim_noise, simulate
 
 # -- Mutations and controls ----------------------------------------------------
 from .truth_table_mutations import (
-    fix_node, fix_nodes,           # simple: direct F column overwrite
+    SDDS,                          # model object: bundles F, nv, varF, p, node_names
+    fix_node, fix_edge,            # primary API: node / edge control (by number or name)
+    fix_nodes,                     # legacy: direct F column overwrite (several nodes)
     delete_node, delete_edge,      # structural: truth table rewiring
     apply_mutations,               # batch mixed mutations
 )
@@ -101,7 +103,7 @@ try:
     from importlib.metadata import version as _version
     __version__ = _version("dynavista")
 except Exception:
-    __version__ = "0.5.0"  # fallback if not installed via pip
+    __version__ = "0.7.0"  # fallback if not installed via pip
 __author__ = "Daniel Plaugher"
 
 __all__ = [
@@ -113,7 +115,7 @@ __all__ = [
     # Simulate
     "sdds_sim", "sdds_sim_noise", "simulate",
     # Mutations
-    "fix_node", "fix_nodes",
+    "SDDS", "fix_node", "fix_edge", "fix_nodes",
     "delete_node", "delete_edge", "apply_mutations",
     # Attractor search
     "attr_search", "load_attractors_csv", "summarize_attractors",

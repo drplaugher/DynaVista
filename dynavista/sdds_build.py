@@ -257,7 +257,17 @@ def _to_sympy_poly(rule: str, p: int = 2) -> str:
 
     # Step 4: Parse the expression tree and convert to polynomial
     # We use a recursive descent parser to handle arbitrary nesting
-    expr_str, _ = _parse_expr_str(rule, 0)
+    expr_str, end = _parse_expr_str(rule, 0)
+    # The whole expression must be consumed. Anything left over is syntax the
+    # parser does not support (e.g. XOR) or a stray trailing token; fail loudly
+    # rather than silently building from only the part that parsed.
+    while end < len(rule) and rule[end] == ' ':
+        end += 1
+    if end < len(rule):
+        raise ValueError(
+            f"Unsupported or leftover syntax {rule[end:]!r} in rule {rule!r}. "
+            f"Supported operators: AND/&, OR/|, NOT/!/~, and polynomial + and *."
+        )
     return expr_str
 
 
@@ -305,8 +315,7 @@ def _parse_atom(s: str, pos: int) -> tuple[str, int]:
         if pos < len(s) and s[pos] == ')':
             pos += 1  # consume ')'
         else:
-            # Unmatched paren - strip stray parens and continue
-            pass
+            raise ValueError(f"Unmatched '(' in rule: '{s}'")
         return inner, pos
 
     # Variable: xi or xN

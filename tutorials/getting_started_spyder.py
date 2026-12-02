@@ -30,7 +30,7 @@ rather than plain `pytest` (avoids a common Windows PATH issue).
 import numpy as np
 import matplotlib.pyplot as plt
 
-from dynavista import sdds_build, simulate, multistate_A, google_matrix, stationary_distribution
+from dynavista import SDDS, simulate, multistate_A, google_matrix, stationary_distribution
 from dynavista.plotting import plot_simulation, plot_stationary_distribution
 
 import dynavista
@@ -105,10 +105,12 @@ _pw = max(len(r) for r in RULES)
 for _i, (_name, _poly, _bool) in enumerate(zip(NODE_NAMES, RULES, RULES_BOOLEAN), start=1):
     print(f"  x{_i}  {_name:<{_w}} = {_poly:<{_pw}}   =  {_bool}")
 
-# Build the internal truth-table structures the simulator needs.
-varF, nv, F = sdds_build(RULES, NODE_NAMES, p=P)
+# Build the SDDS model once. `SDDS.build` runs sdds_build internally and bundles
+# the truth-table structures (F, varF, nv, p) plus the node names into one object
+# you pass straight to simulate / multistate_A / sweep.
+model = SDDS.build(RULES, NODE_NAMES, p=P)
 n = len(NODE_NAMES)
-print(f"\nBuilt SDDS structures for {n} nodes.")
+print(f"\nBuilt SDDS model for {n} nodes.")
 
 
 # %% 3. Run a stochastic simulation
@@ -121,7 +123,7 @@ print(f"\nBuilt SDDS structures for {n} nodes.")
 c = PROPENSITY * np.ones((2, n))
 
 Y, My = simulate(
-    F, varF, nv, p=P, c=c,
+    model, c=c,
     nsteps=NSTEPS,
     nins=NINS,
     seed=0,   # fixed seed -> reproducible
@@ -153,7 +155,7 @@ plt.show()
 # is damped with a little uniform noise (g=0.9), guaranteeing a unique
 # stationary distribution.
 
-A = multistate_A(F, varF, nv, c, p=P)
+A = multistate_A(model, c=c)
 G = google_matrix(A, g=0.9)
 pi = stationary_distribution(G)
 
@@ -230,11 +232,11 @@ MY_RULES = [
 MY_NODE_NAMES = ["x1", "x2", "x3"]
 MY_P = 2
 
-my_varF, my_nv, my_F = sdds_build(MY_RULES, MY_NODE_NAMES, p=MY_P)
+my_model = SDDS.build(MY_RULES, MY_NODE_NAMES, p=MY_P)
 my_n = len(MY_NODE_NAMES)
 my_c = 0.9 * np.ones((2, my_n))
 
-my_Y, my_My = simulate(my_F, my_varF, my_nv, p=MY_P, c=my_c, nsteps=20, nins=1000, seed=0)
+my_Y, my_My = simulate(my_model, c=my_c, nsteps=20, nins=1000, seed=0)
 
 fig3 = plot_simulation(my_Y, MY_NODE_NAMES, title="My Network -- Wild-Type Simulation", show=False)
 plt.show()

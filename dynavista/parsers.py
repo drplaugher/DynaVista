@@ -348,6 +348,7 @@ def parse_truth_table_csv(
     path: str | Path,
     node_names: Optional[list[str]] = None,
     p: int = 2,
+    header: str | bool = "infer",
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
     Load a pre-computed truth table from CSV directly into F, varF, nv.
@@ -370,9 +371,15 @@ def parse_truth_table_csv(
     ----------
     path : str or Path
     node_names : list of str, optional
-        If None, reads from CSV header or generates x1, x2, ...
+        If None, reads from the CSV header when one is present, otherwise
+        generates x1, x2, ...
     p : int
         Number of states.
+    header : {"infer", True, False}
+        Whether the first CSV row is a node-name header. "infer" (default)
+        treats it as a header only if it is not a valid data row (an
+        all-integer first row with values in 0..p-1 is data). True forces a
+        header; False forces none, so a headerless table keeps all its rows.
 
     Returns
     -------
@@ -381,23 +388,44 @@ def parse_truth_table_csv(
     F    : np.ndarray
     """
     path = Path(path)
-    df = pd.read_csv(path)
 
-    if node_names is None:
-        # Check if header is node names or numeric
+    # Header handling is explicit so a headerless table keeps every row.
+    #   header="infer" (default): the first row is a node-name header only if
+    #     it is not itself a valid data row; an all-integer first row (every
+    #     field a state value in 0..p-1) is data, not names.
+    #   header=True : force the first row to be node-name labels.
+    #   header=False: force no header; every row is data.
+    first = pd.read_csv(path, header=None, nrows=1).iloc[0].tolist()
+
+    def _is_data_row(vals):
         try:
-            _ = [int(c) for c in df.columns]
-            node_names = [f"x{i+1}" for i in range(len(df.columns))]
-        except ValueError:
-            node_names = list(df.columns)
+            return all(0 <= int(v) < p for v in vals)
+        except (ValueError, TypeError):
+            return False
+
+    if header == "infer":
+        has_header = not _is_data_row(first)
+    else:
+        has_header = bool(header)
+
+    df = pd.read_csv(path, header=0 if has_header else None)
 
     F = df.values.astype(int)
     n = F.shape[1]
+
+    if node_names is None:
+        if has_header:
+            node_names = list(df.columns)
+        else:
+            node_names = [f"x{i+1}" for i in range(n)]
+
     nv_val = int(round(np.log(F.shape[0]) / np.log(p)))
     nv = nv_val * np.ones(n, dtype=int)
 
-    # Build identity varF: each node takes inputs x1..xn in order
-    varF = np.tile(np.arange(1, n + 1), (nv_val, 1)).astype(int)
+    # Build identity varF: every node reads inputs x1..x(nv_val) in order, so
+    # output column k maps back to the same input variables the row index was
+    # built from (varF[j, k] = j + 1).
+    varF = np.tile(np.arange(1, nv_val + 1).reshape(-1, 1), (1, n)).astype(int)
 
     return varF, nv, F
 

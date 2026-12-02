@@ -12,7 +12,7 @@ Reconstructed from first principles (no source available):
 
 SCALABILITY GUIDE
 -----------------
-    n <= 16 (Boolean): use multistate_A + google_matrix + stationary_distribution
+    n <= 12 (Boolean): use multistate_A + google_matrix + stationary_distribution
         Builds the exact p^n x p^n transition matrix. Exact stationary distribution.
 
     n <= 20 (Boolean): use bn_asparse + bn_attractor + basin_sizes
@@ -31,7 +31,7 @@ import warnings
 from typing import Optional
 
 from .sdds_next_state import bn_next_state, bn_next_state_fast, build_lookup
-from .utils import dec2multistate
+from .utils import dec2multistate, unpack_model
 
 # ---------------------------------------------------------------------------
 # Deterministic state transition (Boolean, exact enumeration)
@@ -247,16 +247,18 @@ def basin_sizes(ab: np.ndarray) -> dict:
 # ---------------------------------------------------------------------------
 
 def multistate_A(
-    F: np.ndarray,
-    varF: np.ndarray,
-    nv: np.ndarray,
-    c: np.ndarray,
+    F,
+    varF: np.ndarray = None,
+    nv: np.ndarray = None,
+    c: np.ndarray = None,
     p: int = 2,
 ) -> np.ndarray:
     """
     Build the full stochastic SDDS transition matrix.
 
-    Equivalent to MATLAB multistateA(F, varF, nv, c, p).
+    Equivalent to MATLAB multistateA(F, varF, nv, c, p). Accepts either an
+    ``SDDS`` model (``multistate_A(model)``, ``c`` defaults to 0.9) or the
+    legacy raw-array form ``multistate_A(F, varF, nv, c, p)``.
 
     Each row i of A contains the probability of transitioning from state i
     to every other state in one SDDS step, given propensity matrix c.
@@ -281,12 +283,22 @@ def multistate_A(
 
     Warnings
     --------
-    For n > 16 (Boolean), this matrix exceeds ~4GB. Use sparse or sampled methods.
+    For n > 12 (Boolean), the exact p^n x p^n matrix becomes impractical in time
+    and memory. Use sparse or sampled methods.
     """
+    _m = unpack_model(F)
+    if _m is not None:
+        if varF is not None or nv is not None:
+            raise TypeError(
+                "With an SDDS model, pass parameters by keyword, e.g. "
+                "multistate_A(model, c=c).")
+        F, varF, nv, p, _ = _m
+    if c is None:
+        c = 0.9 * np.ones((2, len(nv)))
     n = len(nv)
     total_states = p ** n
 
-    if total_states > 65536:  # 2^16
+    if total_states > 4096:  # 2^12
         warnings.warn(
             f"Network has {n} nodes ({total_states:,} states). "
             f"Full {total_states}x{total_states} transition matrix requires "
@@ -437,10 +449,10 @@ def stationary_distribution(A: np.ndarray) -> np.ndarray:
 # ---------------------------------------------------------------------------
 
 def stationary_distribution_sampled(
-    F: np.ndarray,
-    varF: np.ndarray,
-    nv: np.ndarray,
-    p: int,
+    F,
+    varF: np.ndarray = None,
+    nv: np.ndarray = None,
+    p: int = None,
     node_names: Optional[list] = None,
     n_samples: int = 10000,
     nsteps: int = 300,
@@ -454,7 +466,7 @@ def stationary_distribution_sampled(
     Estimate a stationary-like distribution of a large network by sampling.
 
     Scalable *attractor-ranking* tool for networks too large for exact
-    enumeration (n > 16). It does NOT reconstruct the exact stochastic SDDS
+    enumeration (n > 12). It does NOT reconstruct the exact stochastic SDDS
     stationary distribution: it builds its empirical chain from *deterministic*
     trajectories plus Google damping, so it targets the long-run visitation of
     the deterministic dynamics with uniform escape - a different object from the
@@ -462,7 +474,7 @@ def stationary_distribution_sampled(
     dominant state and the true attractors (its top-ranked states agree with the
     exact method), but mid-rank probabilities are not expected to match
     multistate_A + stationary_distribution. For an exact stochastic stationary
-    distribution, use those functions directly (feasible for n <= 16).
+    distribution, use those functions directly (feasible for n <= 12).
 
     It approximates the long-run visitation of each state by:
 
@@ -508,7 +520,7 @@ def stationary_distribution_sampled(
                 "state_labels" : dict  -- {node_name: value}
                 "probability"  : float -- stationary weight
                 "type"         : str   -- "fixed_point" if state maps to itself,
-                                         "cycle_member" otherwise
+                                         "non_fixed_point" otherwise
 
         "n_states_visited" : int
             Number of distinct states observed across all trajectories.
@@ -519,10 +531,11 @@ def stationary_distribution_sampled(
     Notes
     -----
     Fixed points are states where bn_next_state(x) == x (deterministic
-    self-loop). Cycle members are states in a limit cycle. The top states
-    here are ranked by long-run (stationary) probability.
+    self-loop). States that do not map to themselves are labelled
+    non_fixed_point (they may be transient or on a limit cycle). The top
+    states here are ranked by long-run (stationary) probability.
 
-    For small networks (n <= 16), use multistate_A + google_matrix +
+    For small networks (n <= 12), use multistate_A + google_matrix +
     stationary_distribution for exact results.
 
     Examples
@@ -537,7 +550,21 @@ def stationary_distribution_sampled(
     ...     print(f"  Rank {s['rank']}: p={s['probability']:.4f}  type={s['type']}")
     ...     on = [k for k, v in s['state_labels'].items() if v == 1]
     ...     print(f"    ON: {', '.join(on)}")
+
+    Accepts an ``SDDS`` model in place of ``F, varF, nv, p``
+    (``stationary_distribution_sampled(model, n_samples=...)``); the model's
+    node names are used automatically unless ``node_names`` is given.
     """
+    _m = unpack_model(F)
+    if _m is not None:
+        if varF is not None or nv is not None:
+            raise TypeError(
+                "With an SDDS model, pass parameters by keyword, e.g. "
+                "stationary_distribution_sampled(model, n_samples=10000).")
+        F, varF, nv, p, _nn = _m
+        if node_names is None:
+            node_names = _nn
+
     if seed is not None:
         np.random.seed(seed)
 
@@ -626,7 +653,7 @@ def stationary_distribution_sampled(
             "state":        state_tuple,
             "state_labels": {node_names[i]: state_tuple[i] for i in range(n)},
             "probability":  float(pi[idx]),
-            "type":         "fixed_point" if is_fp else "cycle_member",
+            "type":         "fixed_point" if is_fp else "non_fixed_point",
         })
 
     result = {

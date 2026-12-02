@@ -4,8 +4,8 @@ dynavista_config.py
 THIS IS THE ONLY FILE YOU NEED TO EDIT.
 
 Define your Boolean (or discrete) network, node name map, phenotype outputs, mutations,
-controls, and analysis settings here. Then open dynavista_run.ipynb and run
-it — no other files need to be touched.
+controls, and analysis settings here. Then run ``examples/run_dynavista.py`` to
+execute all models, or call ``run_from_config`` on this file directly.
 
 Rule syntax accepted (any of these, mixed freely):
     x1 | x2        OR
@@ -179,17 +179,51 @@ CONTROL_MANUAL = [
 CONTROL_ON_MUTATIONS = False
 
 
+# %% Attractors
+# =============================================================================
+# ATTRACTOR SEARCH (AttrSearch)
+# dynavista checks whether simulation trajectories terminate in a set of
+# attractors that you *supply* — it does not compute attractors from the rules.
+#
+# ATTRACTOR_CSV: path to a pre-computed attractor CSV file for AttrSearch.
+#   Set to None to skip AttrSearch.
+#   CSV format: columns = attractors, rows = nodes, -1 = oscillating node.
+#
+# To *compute* attractors/fixed points directly from a network's rules, use
+# pystablemotifs (Rozum et al., Bioinformatics 2021) — see the Attractor
+# Search section of the README.
+# =============================================================================
+
+ATTRACTOR_CSV      = "attractors_PCC_small.csv"   # pre-computed WT attractors
+
+
+
 
 # %% Stationary Distribution
 # =============================================================================
 # STATIONARY DISTRIBUTION (scalable, sampling-based)
+#
+# IF network is large, Estimates the long-run probability of each network state 
+# using randomtrajectory sampling + Google-damped power iteration. Works for 
+# any network size — does not enumerate 2^n states.
+#
+# RUN_STATIONARY: set to True to compute the stationary distribution.
+# SD_N_SAMPLES:   number of random trajectories (more = better estimates
+#                 for rare attractors; 10000 is a good default).
+# SD_NSTEPS:      deterministic steps per trajectory. Should be long enough
+#                 for transients to decay — rule of thumb: 5-10x network size.
+# SD_G:           Google damping factor (0.85 recommended). Higher = truer to
+#                 dynamics; lower = more uniform sampling of rare states.
+# SD_TOP_K:       number of top attractors/fixed points to report.
 # =============================================================================
 
-RUN_STATIONARY  = True     # True to run stationary distribution analysis
-SD_N_SAMPLES    = 10000    # random trajectories
-SD_NSTEPS       = 150      # deterministic steps per trajectory (22-node network)
-SD_G            = 0.9      # Google damping factor
-SD_TOP_K        = 10       # top-k states to report
+RUN_STATIONARY      = True    # True to run stationary distribution analysis
+SD_EXACT_MAX_STATES = 2**16   # use exact method when p**n <= this; else sampled
+SD_N_SAMPLES        = 10000   # (sampled only) random trajectories
+SD_NSTEPS           = 30      # (sampled only) deterministic steps per trajectory
+SD_G                = 0.9     # Google damping factor (both methods)
+SD_TOP_K            = 10      # top-k states to report
+
 
 
 # %% Sweep
@@ -201,7 +235,7 @@ RUN_SWEEP     = True       # True to run single-node sweep
 SWEEP_VALUES  = [0, 1]     # values to test (0 = KO, 1 = overexpression)
 SWEEP_NINS    = 500        # nins for sweep conditions (lower = faster)
 SWEEP_NODES   = None       # None = screen all nodes
-
+SWEEP_BACKGROUND = {}
 
 # %% Plotting
 # =============================================================================
@@ -221,3 +255,13 @@ SAVE_FIGURES   = True              # save PNG figures to OUTPUT_DIR
 SHOW_FIGURES   = True              # display figures inline (set False for batch)
 RESULTS_FILE   = "results.pkl"     # save full results dict to this file
                                    # set to None to skip saving
+
+#%% Running the code:
+    
+## run the following in your console (NOT HERE) 
+
+# import dynavista
+# print(dynavista.__version__)  # expect 0.X.0
+
+# from dynavista.config import run_from_config
+# results = run_from_config("dynavista_config_PCC_small.py")

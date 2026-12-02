@@ -4,8 +4,8 @@ dynavista_config.py
 THIS IS THE ONLY FILE YOU NEED TO EDIT.
 
 Define your Boolean (or discrete) network, node name map, phenotype outputs, mutations,
-controls, and analysis settings here. Then open dynavista_run.ipynb and run
-it — no other files need to be touched.
+controls, and analysis settings here. Then run ``examples/run_dynavista.py`` to
+execute all models, or call ``run_from_config`` on this file directly.
 
 Rule syntax accepted (any of these, mixed freely):
     x1 | x2        OR
@@ -234,7 +234,7 @@ PLOT_NODES = [33, 34, 35, 36, 67, 68, 69]
 
 P           = 2       # number of states (2 = Boolean)
 NINS        = 3000    # number of random initializations
-NSTEPS      = 20      # number of SDDS time steps
+NSTEPS      = 100      # number of SDDS time steps
 NOISE       = 0.01    # global noise probability per step (0.0 = clean)
 PROPENSITY  = 0.9     # update probability for all nodes (c value)
 N_JOBS      = 1       # parallel workers (-1 = use all CPU cores)
@@ -325,9 +325,9 @@ ATTRACTOR_CSV      = "attractors_PCC_large.csv"   # pre-computed WT attractors
 # =============================================================================
 # STATIONARY DISTRIBUTION (scalable, sampling-based)
 #
-# Estimates the long-run probability of each network state using random
-# trajectory sampling + Google-damped power iteration. Works for any
-# network size — does not enumerate 2^n states.
+# IF network is large, Estimates the long-run probability of each network state 
+# using randomtrajectory sampling + Google-damped power iteration. Works for 
+# any network size — does not enumerate 2^n states.
 #
 # RUN_STATIONARY: set to True to compute the stationary distribution.
 # SD_N_SAMPLES:   number of random trajectories (more = better estimates
@@ -339,12 +339,12 @@ ATTRACTOR_CSV      = "attractors_PCC_large.csv"   # pre-computed WT attractors
 # SD_TOP_K:       number of top attractors/fixed points to report.
 # =============================================================================
 
-RUN_STATIONARY  = True     # True to run stationary distribution analysis
-SD_N_SAMPLES    = 10000    # random trajectories
-SD_NSTEPS       = 500      # deterministic steps per trajectory (69-node → long transients)
-SD_G            = 0.9      # Google damping factor
-SD_TOP_K        = 10       # top-k states to report
-
+RUN_STATIONARY      = True    # True to run stationary distribution analysis
+SD_EXACT_MAX_STATES = 2**16   # use exact method when p**n <= this; else sampled
+SD_N_SAMPLES        = 10000   # (sampled only) random trajectories
+SD_NSTEPS           = 30      # (sampled only) deterministic steps per trajectory
+SD_G                = 0.9     # Google damping factor (both methods)
+SD_TOP_K            = 10      # top-k states to report
 
 # %% Sweep
 # =============================================================================
@@ -360,12 +360,25 @@ SD_TOP_K        = 10       # top-k states to report
 # SWEEP_VALUES: which values to test each node at (default [0, 1] = KO + OE)
 # SWEEP_NINS: initializations per condition (can be lower than NINS for speed)
 # SWEEP_NODES: list of 1-indexed node IDs to include. None = all nodes.
+#
+# SWEEP_BACKGROUND: run the sweep on top of a fixed mutant background instead
+#   of wildtype. Dict of {node_id: value} (1-indexed, same format as a
+#   MUTATION_MANUAL entry). The background nodes are held fixed in every run,
+#   every other node is perturbed one at a time, and all deltas are measured
+#   against the unperturbed *background* baseline (not true wildtype). This
+#   isolates modifiers/dependencies specific to the mutant context. Background
+#   nodes are automatically excluded from the swept set. Outputs are named by
+#   the background, e.g. sweep_delta_KRAS_ON.csv.
+#     {}            -> wildtype sweep (default; unchanged behavior)
+#     {43: 1}       -> KRAS-ON background (if node 12 is KRAS)
+#     {43: 1, 64: 0} -> KRAS-ON + TP53-OFF background
 # =============================================================================
 
-RUN_SWEEP     = True       # True to run single-node sweep
-SWEEP_VALUES  = [0, 1]     # values to test (0 = KO, 1 = overexpression)
-SWEEP_NINS    = 500        # nins for sweep conditions (lower = faster)
-SWEEP_NODES   = None       # None = screen all nodes
+RUN_SWEEP        = True    # True to run single-node sweep
+SWEEP_VALUES     = [0, 1]  # values to test (0 = KO, 1 = overexpression)
+SWEEP_NINS       = 500     # nins for sweep conditions (lower = faster)
+SWEEP_NODES      = None    # None = screen all nodes
+SWEEP_BACKGROUND = {}      # {} = wildtype sweep; e.g. {43: 1} for KRAS-ON
 
 
 # %% Plotting
@@ -398,3 +411,13 @@ SAVE_FIGURES   = True              # save PNG figures to OUTPUT_DIR
 SHOW_FIGURES   = True              # display figures inline (set False for batch)
 RESULTS_FILE   = "results.pkl"     # save full results dict to this file
                                    # set to None to skip saving
+
+#%% Running the code:
+    
+## run the following in your console (NOT HERE) 
+
+# import dynavista
+# print(dynavista.__version__)  # expect 0.X.0
+
+# from dynavista.config import run_from_config
+# results = run_from_config("dynavista_config_PCC_large.py")

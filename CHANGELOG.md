@@ -13,7 +13,36 @@ and add a section here.
 
 ---
 
-## v0.5.0 (TBD)
+## v0.7.0 (2026-12-15)
+
+- **New mutation/control API.** Added the `SDDS` model object plus `fix_node` and
+  `fix_edge`, which address nodes and edges by **name or 1-indexed number**, singly
+  or in a list, and return a new `SDDS` — no more threading `F`, `nv`, `varF`, `p`
+  through every call. The legacy array functions (`fix_node(F, nv, p, …)`,
+  `fix_nodes`, `delete_node`, `delete_edge`, `apply_mutations`) are retained unchanged.
+- **Model-aware simulation/analysis.** `simulate`, `multistate_A`,
+  `stationary_distribution_sampled`, and `sweep_single_nodes` now accept an `SDDS`
+  model as their first argument (`simulate(model, c=c, nsteps=20, …)`), so a model
+  flows through build → perturb → simulate without unpacking `.F`. `c` defaults to
+  0.9 and node names come from the model; the raw-array signatures are unchanged.
+  All shipped tutorials and example notebooks use this model-based workflow.
+- Stationary-state labels now read `non_fixed_point` instead of `cycle_member`
+  (matching the self-map check), and the stationary workbook names its method
+  (`exact` vs `sampled heuristic`).
+- The exact Markov method is documented and gated at **n ≤ 12** (threshold `2**12`);
+  shipped method selection is unchanged.
+- `sdds_build` now raises a clear error on unconsumed syntax or unmatched
+  parentheses in a rule instead of silently accepting it; the truth-table CSV
+  importer (`parse_truth_table_csv`) infers headers and wires node inputs correctly.
+- Plotting: attractor-basin percentages/labels corrected; figures work on
+  matplotlib ≥ 3.9 (`cm.get_cmap` → `plt.get_cmap`); `plot_sweep_heatmap` no longer
+  crashes when the sweep baseline row is not literally named "wildtype".
+- Examples: a one-click `examples/run_dynavista.py` runs every model end to end plus
+  worked mutation/control examples (single fix, multiple fix, and a control screen
+  that reports the best option); configs tidied (single `NOISE`, corrected header);
+  the PCC_small attractor-CSV name is fixed.
+- README: added `pip install DynaVista`, the SDDS/`fix_node`/`fix_edge` reference, and
+  methodological citations (Murrugarra et al. 2012; Murrugarra, Miller & Mueller 2016).
 
 - **Removed** the native attractor-*computation* layer (`find_attractors`,
   `attractor_table`, `basin_sizes_sampled`, and the internal `_trace_cycle`

@@ -28,7 +28,7 @@ matplotlib.use("Agg")   # non-interactive backend - no plt.show() calls
 SCRIPT_DIR  = Path(__file__).resolve().parent          # figures/
 PROJECT_ROOT = SCRIPT_DIR.parent                        # repo root
 EXAMPLES_DIR = PROJECT_ROOT / "examples"
-MATLAB_CSV   = PROJECT_ROOT / "data" / "dynavista_matlab_benchmarks.csv"
+MATLAB_CSV   = SCRIPT_DIR / "dynavista_matlab_benchmarks.csv"
 
 # Allow importing dynavista from the project root without a full install
 sys.path.insert(0, str(PROJECT_ROOT))
@@ -184,7 +184,7 @@ def generate_fig2() -> None:
     t0 = time.perf_counter()
 
     df_scale = scaling_vs_nodes(
-        n_list    = [5, 10, 20, 38, 60, 69, 100, 150, 200],
+        n_list    = [5, 10, 20, 38, 60, 69, 100, 150, 200, 300, 500, 1000, 1500, 2000],
         nins      = 3000,
         nsteps    = 20,
         noise     = 0.01,
@@ -226,7 +226,7 @@ def generate_fig3() -> None:
         rules      = klk["rules"],
         node_names = klk["node_names"],
         nins_list  = [100, 500, 1000, 2000, 3000, 5000, 10000],
-        nsteps     = 20,
+        nsteps     = 300,
         noise      = 0.01,
         n_repeats  = 5,
     )

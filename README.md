@@ -7,7 +7,7 @@ analysis, attractor identification, and Markov chain analysis.
 
 **Authors:** Daniel Plaugher  
 **Based on:** SMATA pipeline (Plaugher 2022) and BNPBN toolbox (Shmulevich, Aguilar, Murrugarra)  
-**Version:** 0.5.0
+**Version:** 0.7.0
 
 [![PyPI](https://img.shields.io/pypi/v/DynaVista?label=PyPI)](https://pypi.org/project/DynaVista/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -40,7 +40,16 @@ analysis, attractor identification, and Markov chain analysis.
 - Python 3.10 or higher
 - pip (included with Python)
 
-### Step-by-step install
+### Quick install (PyPI)
+
+```bash
+pip install DynaVista
+```
+
+This installs the latest release and all dependencies. To work from source instead
+(for development, or to run the bundled examples), use the editable install below.
+
+### Step-by-step install (from source)
 
 **Step 1.** Download the `dynavista` folder (from GitHub or as a zip).
 
@@ -70,7 +79,7 @@ All required packages are installed automatically:
 
 ```python
 import dynavista
-print(dynavista.__version__)  # should print 0.5.0
+print(dynavista.__version__)  # should print 0.7.0
 ```
 
 ### Documentation
@@ -118,22 +127,17 @@ DynaVista works in any Python environment with no special configuration:
 ### Minimal example
 
 ```python
-import numpy as np
-from dynavista import sdds_build, simulate, plot_simulation
+from dynavista import SDDS, simulate, plot_simulation
 
 # Define network
 node_names = ["A", "B", "C"]
 rules = ["C", "A", "A OR B"]         # Boolean or polynomial form
 
-# Build SDDS structures
-varF, nv, F = sdds_build(rules, node_names, p=2)
+# Build the SDDS model (bundles F, varF, nv, p + node names)
+model = SDDS.build(rules, node_names, p=2)
 
-# Propensity matrix (probability of state change per step)
-n = len(node_names)
-c = 0.9 * np.ones((2, n))
-
-# Simulate — noise=0.0 selects the clean path automatically
-Y, My = simulate(F, varF, nv, p=2, c=c, nsteps=20, nins=1000, noise=0.0)
+# Simulate — pass the model directly; c defaults to 0.9, noise=0.0 is the clean path
+Y, My = simulate(model, nsteps=20, nins=1000, noise=0.0)
 
 # Plot
 plot_simulation(Y, node_names)
@@ -189,6 +193,7 @@ dynavista/
 └── utils.py                  Base conversion utilities (dec2multistate, etc.)
 
 examples/
+├── run_dynavista.py          one-click runner: every model end to end + examples
 ├── TLGL6/                    6-node T-LGL leukemia model (config + notebooks)
 ├── PCC_small/                22-node network
 ├── KLK/                      38-node lung-cancer signaling network
@@ -197,6 +202,15 @@ examples/
     # each folder has dynavista_config_<NAME>.py, attractors_<NAME>.csv,
     # (TLGL6 and KLK also ship a worked-example notebook)
 ```
+
+**Run all the bundled examples in one go:** from the `examples/` folder run
+`python run_dynavista.py` (or open it in Spyder and click Run). It executes every
+model's full pipeline, writing figures and tables to each model's own
+`dynavista_output/`, and adds three worked mutation/control examples
+(single fixed node, multiple fixed nodes, and a control screen that reports which
+option best moves a target phenotype) under
+`dynavista_output/mutation_control_examples/`. Edit the per-model
+`dynavista_config_<NAME>.py` to change a network; no other file needs touching.
 
 ---
 
@@ -283,11 +297,17 @@ so you never need to declare it.
 ### `sdds_sim.py`
 
 ```python
-Y, My = simulate(F, varF, nv, p, c, nsteps=20, nins=1000,
-                 noise=0.0, n_jobs=1, seed=None)
+# model form (recommended) — pass an SDDS model, run params by keyword (c defaults to 0.9)
+Y, My = simulate(model, c=c, nsteps=20, nins=1000, noise=0.0, seed=None)
+
+# array form (legacy) — the raw tables from sdds_build
+Y, My = simulate(F, varF, nv, p, c, nsteps=20, nins=1000, noise=0.0)
 ```
 
 Main simulation entry point. Automatically selects clean or noisy mode.
+`simulate`, `multistate_A`, `stationary_distribution_sampled`, and
+`sweep_single_nodes` all accept an `SDDS` model as their first argument
+(backward compatible with the raw-array form shown second).
 
 | Parameter | Description |
 |-----------|-------------|
@@ -316,58 +336,66 @@ sdds_next_state(x, F, varF, nv, p, c)               # one step
 
 ### `truth_table_mutations.py`
 
-#### `fix_node` — recommended for node mutations and controls
+Mutations and controls use just **two verbs** on an `SDDS` model object: `fix_node`
+for nodes and `fix_edge` for edges. Build the model once, then address nodes and
+edges by **number or name**, one or many. Each call returns a new `SDDS`
+(the original is unchanged), so perturbations chain cleanly.
 
 ```python
-FF = fix_node(F, nv, p, node, v)
+from dynavista import SDDS, fix_node, fix_edge
+
+model = SDDS.build(RULES, NODE_NAMES)        # or SDDS(F, nv, varF, p, node_names=NODE_NAMES)
 ```
 
-Locks node `node` (1-indexed) to constant value `v` by overwriting its
-F column. Equivalent to `f(i) = v` before `SDDS_Build` in MATLAB.
+#### `fix_node` — node mutations and controls
+
+Locks a node to a constant value `v` (`1` = constitutively active, `0` = knock out),
+by number or name, one or several at once. Equivalent to `f(i) = v` before
+`SDDS_Build` in MATLAB.
 
 ```python
-FF = fix_node(F, nv, p=2, node=3, v=1)   # KRAS = 1 (gain-of-function)
-FF = fix_node(F, nv, p=2, node=9, v=0)   # RAF inhibition
-FF = fix_node(F, nv, p=2, node=2, v=0)   # LKB1 loss of function
+m = fix_node(model, 3, 1)                       # node 3 -> 1
+m = fix_node(model, "KRAS", 1)                   # same, by name  (KRAS gain-of-function)
+m = fix_node(model, "RAF", 0)                    # RAF inhibition
+m = fix_node(model, [("KRAS", 1), ("LKB1", 0)])  # mutant background, several at once
 ```
 
-#### `fix_nodes` — batch node mutation
+#### `fix_edge` — edge agonist / inhibitor
+
+The edge counterpart: forces the influence of `tail` on `head` to behave as if
+`tail` were always `v`. Same number-or-name addressing, one edge or many.
 
 ```python
-FF = fix_nodes(F, nv, p, node_value_pairs=[
-    (3, 1),   # KRAS = 1
-    (2, 0),   # LKB1 = 0
-    (1, 0),   # KEAP1 = 0
-])
+e = fix_edge(model, "RAF", "MEK", 0)             # edge RAF -> MEK held at 0
+e = fix_edge(model, 5, 7, 1)                      # by number
+e = fix_edge(model, [(5, 7, 0), ("RAF", "MEK", 1)])
 ```
 
-#### `delete_edge` — edge-level structural control
+Pass the returned model straight to `simulate`, `multistate_A`,
+`stationary_distribution_sampled`, and `sweep_single_nodes` — each accepts an
+`SDDS` model as its first argument (with run parameters by keyword, e.g.
+`simulate(m, c=c, nsteps=20)`; `c` defaults to 0.9). The raw tables are still
+available as `m.F`, `m.varF`, `m.nv`, `m.p` for any lower-level function, and
+the legacy array-form calls are unchanged.
+
+#### Legacy / structural forms (still supported)
+
+The original array-based functions remain available unchanged, so existing scripts
+keep working:
 
 ```python
-FF = delete_edge(F, nv, varF, p, tail=5, head=7, v=0)
-```
-
-Removes the structural influence of node `tail` on `head` by fixing
-the tail input to `v` in head's truth table. Use for edge-specific
-perturbations where the node itself should remain functional.
-
-#### `delete_node` — structural node removal
-
-```python
-FF = delete_node(F, nv, varF, p, node=3, v=0)
-```
-
-Removes all outgoing edges from `node` and locks its column to `v`.
-More thorough than `fix_node`. Use when modeling complete gene deletion.
-
-#### `apply_mutations` — mixed batch
-
-```python
+FF = fix_node(F, nv, p, node, v)                 # array form of fix_node
+FF = fix_nodes(F, nv, p, node_value_pairs=[(3, 1), (2, 0)])
+FF = delete_edge(F, nv, varF, p, tail=5, head=7, v=0)   # fix_edge wraps this
+FF = delete_node(F, nv, varF, p, node=3, v=0)    # fix_node + delete_edge on every out-edge
 FF = apply_mutations(F, nv, varF, p, mutations=[
     {"type": "node", "node": 3, "value": 1},
     {"type": "edge", "tail": 5, "head": 7, "value": 0},
 ])
 ```
+
+`delete_node` additionally rewires downstream truth tables (a structural knockout);
+for a mutation or therapeutic control, `fix_node` is the faithful choice.
 
 ---
 
@@ -560,7 +588,7 @@ bs      = basin_sizes(ab)                      # basin size per attractor
 `ab` encodes: negative values = on attractor (−1 = attractor 1, −2 = attractor 2, ...),
 positive values = in basin of that attractor. `d` = steps to attractor from each state.
 
-#### Full stochastic transition matrix (n ≤ 16 recommended)
+#### Full stochastic transition matrix (n ≤ 12 recommended)
 
 ```python
 A   = multistate_A(F, varF, nv, c, p)   # p^n × p^n transition matrix
@@ -765,20 +793,24 @@ Y, My = simulate(F, varF, nv, p=2, c=0.9*np.ones((2,len(names))),
 
 | Situation | Function |
 |-----------|----------|
-| Lock node to 0 or 1 (knock out / overexpress) | `fix_node` |
-| Multiple node changes at once | `fix_nodes` |
-| Remove one specific edge between two nodes | `delete_edge` |
-| Complete structural removal of a node | `delete_node` |
-| Mixed node + edge changes | `apply_mutations` |
+| Lock node(s) to 0 or 1 — mutation or control, one or many | `fix_node` |
+| Edge agonist / inhibitor, one or many | `fix_edge` |
 | In a config file | `MUTATION_MANUAL` / `MUTATION_MODE` |
+| Structural node knockout (also rewires downstream edges) | `delete_node` (legacy) |
+| Mixed node + edge batch | `apply_mutations` (legacy) |
+
+`fix_node` and `fix_edge` take an `SDDS` model and accept node/edge names or
+1-indexed numbers; the legacy array forms (`fix_node(F, nv, p, ...)`, `fix_nodes`,
+`delete_edge`, `delete_node`, `apply_mutations`) still work for existing scripts.
 
 ### Method equivalence
 
 All three methods produce **identical F**:
 
 ```python
-# Method A — fix_node (recommended, most concise)
-FF = fix_node(F, nv, p=2, node=3, v=1)
+# Method A — fix_node on an SDDS model (recommended, most concise)
+model = SDDS.build(rules, names, p=2)
+FF = fix_node(model, 3, 1).F           # or fix_node(model, "KRAS", 1).F
 
 # Method B — pre-build (most transparent, matches original MATLAB)
 rules_mut = rules.copy()
@@ -795,18 +827,23 @@ _, _, FF = sdds_build(rules_mut, names, p=2)
 ### Common mutation patterns
 
 ```python
-# NSCLC mutation panel
-F_WT        = F.copy()
-F_KRAS_mut  = fix_node(F, nv, p=2, node=3, v=1)
-F_LKB1_ko   = fix_node(F, nv, p=2, node=2, v=0)
-F_KEAP1_ko  = fix_node(F, nv, p=2, node=1, v=0)
-F_double    = fix_nodes(F, nv, p=2, node_value_pairs=[(3,1),(2,0)])
-F_triple    = fix_nodes(F, nv, p=2, node_value_pairs=[(3,1),(2,0),(1,0)])
+model = SDDS.build(rules, names, p=2)
+
+# NSCLC mutation panel (each is a new SDDS; use .F / .varF / .nv / .p to simulate)
+wt        = model
+kras_mut  = fix_node(model, "KRAS", 1)
+lkb1_ko   = fix_node(model, "LKB1", 0)
+keap1_ko  = fix_node(model, "KEAP1", 0)
+double    = fix_node(model, [("KRAS", 1), ("LKB1", 0)])
+triple    = fix_node(model, [("KRAS", 1), ("LKB1", 0), ("KEAP1", 0)])
 
 # Therapeutic controls
-F_RAFi  = fix_node(F, nv, p=2, node=9,  v=0)
-F_MEKi  = fix_node(F, nv, p=2, node=15, v=0)
-F_combo = fix_nodes(F, nv, p=2, node_value_pairs=[(3,1),(9,0)])  # KRAS mut + RAFi
+rafi   = fix_node(model, "RAF", 0)
+meki   = fix_node(model, "MEK", 0)
+combo  = fix_node(model, [("KRAS", 1), ("RAF", 0)])   # KRAS mut + RAFi
+
+# Edge control (pathway agonist / inhibitor)
+raf_meki = fix_edge(model, "RAF", "MEK", 0)
 ```
 
 ---
@@ -905,7 +942,7 @@ for s in result["top_states"]:
 | Network size | Recommended approach | Notes |
 |---|---|---|
 | n ≤ 12 | Full Markov chain (`multistate_A`) | Dense p^n × p^n matrix; fits comfortably in memory |
-| n ≤ 38 | Simulation (`simulate`) | e.g. KLK (n=38): ~5s for 3000 runs × 20 steps |
+| n ≤ 38 | Simulation (`simulate`) | e.g. KLK (n=38): ~1s for 3000 runs × 20 steps |
 | n ≤ 69 | Simulation (`simulate`) | e.g. PCC_large (n=69): ~8s for 3000 runs × 20 steps; ~35s for 1000 runs × 300 steps |
 | n > 69 | `simulate` with `n_jobs=-1` | Parallelize across all CPU cores |
 | Large n, long-run behaviour | `stationary_distribution_sampled` | Sampling-based attractor ranking (see §10) |
@@ -934,10 +971,12 @@ df = sweep_single_nodes(..., nins=500, n_jobs=-1)
 | `SDDSRun(x, F, varF, nv, p, c, nsteps)` | `sdds_run(x, F, varF, nv, p, c, nsteps)` |
 | `SDDSRunNoise(g, x, F, ...)` | `sdds_run_noise(g, x, F, ...)` |
 | `SDDSNextState(x, F, varF, nv, p, c)` | `sdds_next_state(x, F, varF, nv, p, c)` |
-| `f(i) = v` before Build | `fix_node(F, nv, p, i, v)` |
-| Multiple `f(i) = v` | `fix_nodes(F, nv, p, [(i,v), ...])` |
+| `f(i) = v` before Build | `fix_node(model, i, v)` (name or number) |
+| Multiple `f(i) = v` | `fix_node(model, [(i, v), ...])` |
+| `TruthTable_del_a_temp(...)` | `fix_edge(model, tail, head, v)` |
+| `f(i) = v` (legacy array form) | `fix_node(F, nv, p, i, v)` / `fix_nodes(F, nv, p, [(i,v), ...])` |
 | `TruthTable_del_n_temp(...)` | `delete_node(F, nv, varF, p, node, v)` |
-| `TruthTable_del_a_temp(...)` | `delete_edge(F, nv, varF, p, tail, head, v)` |
+| `TruthTable_del_a_temp(...)` (legacy array form) | `delete_edge(F, nv, varF, p, tail, head, v)` |
 | `AttrSearch(nins, n, Natt, My, Attrs)` | `attr_search(nins, n, Natt, My, Attrs)` |
 | `bnAsparse(F, varF, nv)` | `bn_asparse(F, varF, nv, p)` |
 | `bnAttractor(Avec)` | `bn_attractor(Avec)` |
@@ -955,10 +994,23 @@ df = sweep_single_nodes(..., nins=500, n_jobs=-1)
 ## 13. Citation
 
 If you use this software in your research, please cite the accompanying
-publication. Citation details (BibTeX and full reference) will be added here
-once the manuscript is published.
+publication. Citation details (BibTeX and full reference) for the DynaVista
+manuscript will be added here once it is published.
 
 <!-- TODO: add published citation (BibTeX + reference) at publication time. -->
+
+### Methodological references
+
+DynaVista builds on the Stochastic Discrete Dynamical Systems (SDDS) framework and
+its PageRank-based stationary analysis. Please also cite:
+
+- Murrugarra D, Veliz-Cuba A, Aguilar B, Arat S, Laubenbacher R. *Modeling
+  stochasticity and variability in gene regulatory networks.* EURASIP Journal on
+  Bioinformatics and Systems Biology. 2012;2012:5.
+  [PMC3419641](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3419641/)
+- Murrugarra D, Miller J, Mueller AN. *Estimating Propensity Parameters Using Google
+  PageRank and Genetic Algorithms.* Frontiers in Neuroscience. 2016;10:513.
+  [doi:10.3389/fnins.2016.00513](https://doi.org/10.3389/fnins.2016.00513)
 
 ---
 

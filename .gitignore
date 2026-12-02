@@ -37,3 +37,15 @@ figures/old-delete later/
 figures/*
 !figures/generate_figures.py
 !figures/*_raw.csv
+
+# ── Internal / not for public release (audits, prompts, working notes) ─────
+/CHANGELOG_final_pass.md
+/DynaVista_execution_handoff.md
+/Phase4_node_api_proposal.md
+/Phase5_examples_layout_proposal.md
+/parity_check.py
+/verify_audit.py
+/archive/
+
+# ── Generated browsable report (regenerate via examples/build_results_report.py) ─
+/examples/results_report.html

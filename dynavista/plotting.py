@@ -134,7 +134,7 @@ def _resolve_palette(palette, n: int) -> list:
             # Validate it is at least a parseable color; raises ValueError if not
             mcolors.to_rgba(palette)
             return [palette] * n
-        cmap = cm.get_cmap(palette, n)
+        cmap = plt.get_cmap(palette, n)
         return [to_hex(cmap(i / max(n - 1, 1))) for i in range(n)]
     # list - cycle
     return [palette[i % len(palette)] for i in range(n)]
@@ -427,6 +427,7 @@ def plot_endpoint_bar(
 def plot_attractor_basins(
     AttrFreq: np.ndarray,
     nins: int,
+    n_matched: Optional[int] = None,
     attr_labels: Optional[list] = None,
     title: str = "Attractor Basin Sizes",
     figsize: tuple = None,
@@ -446,6 +447,11 @@ def plot_attractor_basins(
         Number of runs converging to each attractor (from attr_search).
     nins : int
         Total number of simulation runs.
+    n_matched : int, optional
+        Number of runs that matched at least one supplied attractor, computed
+        from the per-run match matrix (FndAttr). Used only for the "matched N
+        of total runs" coverage label. If None, falls back to AttrFreq.sum(),
+        which is exact unless a single run matches more than one attractor mask.
     attr_labels : list of str, optional
         Attractor names. Defaults to "Attr_1", "Attr_2", ...
     """
@@ -464,9 +470,76 @@ def plot_attractor_basins(
     _title     = cfg.title     or title
     _show      = cfg.show
 
+    AttrFreq = np.asarray(AttrFreq)
     Natt = len(AttrFreq)
     if attr_labels is None:
         attr_labels = [f"Attr_{i+1}" for i in range(Natt)]
+
+    total_reached = int(AttrFreq.sum())
+
+    # Runs that matched at least one supplied attractor. When the caller passes
+    # it (computed from per-run matches), use it directly: a single run may
+    # match two attractor masks, so this is not always AttrFreq.sum(). Fall back
+    # to AttrFreq.sum() for standalone callers that have no per-run matrix.
+    n_matched_runs = int(n_matched) if n_matched is not None else total_reached
+
+    # No run landed in any supplied attractor (e.g. a control that drives the
+    # system to a state outside the known attractor set). freqs would be all
+    # zeros, which makes matplotlib's pie produce NaN wedge angles and crash.
+    # Draw an explanatory placeholder instead — this is a real result, not an
+    # error, and the CSV summary still records the full breakdown.
+    if total_reached == 0:
+        _figsize   = cfg.figsize   or (8, 5)
+        _font_size = cfg.fontsize  or 13
+        _title     = cfg.title     or title
+        fig, ax = plt.subplots(figsize=_figsize)
+        ax.axis("off")
+        ax.text(
+            0.5, 0.5,
+            "No supplied attractor reached\n"
+            f"(0 of {Natt} attractors; {nins} runs)\n"
+            "endpoints fall outside the known attractor set",
+            ha="center", va="center", fontsize=_font_size,
+            transform=ax.transAxes,
+        )
+        fig.suptitle(_title, fontsize=_font_size + 2, y=1.02)
+        if cfg.save_path is not None:
+            fig.savefig(
+                Path(cfg.save_path).with_suffix("." + cfg.save_format),
+                dpi=cfg.dpi, bbox_inches="tight",
+            )
+        if cfg.show and not _in_notebook():
+            plt.show()
+        return fig
+
+    # Only plot attractors that were actually reached; a network with many
+    # never-reached attractors otherwise produces an unreadable pile of 0%
+    # labels. Reached attractors are shown individually; the rest (if any) are
+    # collapsed into a single "Other (n=…)" slice.
+    reached = np.where(AttrFreq > 0)[0]
+    if 0 < len(reached) < Natt:
+        plot_freq = list(AttrFreq[reached])
+        plot_labels = [attr_labels[i] for i in reached]
+        remainder = int(AttrFreq.sum() - AttrFreq[reached].sum())
+        if remainder > 0:
+            plot_freq.append(remainder)
+            plot_labels.append(f"Other (n={Natt - len(reached)})")
+        AttrFreq = np.asarray(plot_freq)
+        attr_labels = plot_labels
+        Natt = len(AttrFreq)
+
+    # Cap how many attractors are shown individually so the pie/bar stay legible
+    # for networks with many *reached* attractors (e.g. 36). Keep the largest few
+    # and collapse the smallest into one "Other (n=…)" slice.
+    _MAX_SHOWN = 12
+    if Natt > _MAX_SHOWN:
+        order = np.argsort(AttrFreq)[::-1]
+        keep, rest = order[:_MAX_SHOWN - 1], order[_MAX_SHOWN - 1:]
+        plot_freq = list(AttrFreq[keep]) + [int(AttrFreq[rest].sum())]
+        plot_labels = [attr_labels[i] for i in keep] + [f"Other (n={len(rest)})"]
+        AttrFreq = np.asarray(plot_freq)
+        attr_labels = plot_labels
+        Natt = len(AttrFreq)
 
     freqs = AttrFreq / nins
     colors = _resolve_palette(cfg.palette, Natt)
@@ -484,12 +557,17 @@ def plot_attractor_basins(
         ax1.pie(freqs, labels=attr_labels, autopct="%1.1f%%",
                 colors=colors, wedgeprops=wedge_props,
                 textprops={"fontsize": _font_size - 2})
-        ax1.set_title("Basin Fractions")
+        # The pie wedges are each attractor's share AMONG matched endpoints
+        # (matplotlib renormalizes the inputs to sum to 1), not a fraction of
+        # all runs. State the denominator so low coverage is not hidden.
+        ax1.set_title("Share among matched endpoints")
+        ax1.set_xlabel(f"matched {n_matched_runs} of {nins} runs",
+                       fontsize=_font_size - 2)
 
         ax2.bar(attr_labels, freqs, color=colors, edgecolor="white")
-        ax2.set_ylabel("Fraction of Runs")
+        ax2.set_ylabel("Fraction of all runs")
         ax2.set_ylim(0, 1)
-        ax2.set_title("Basin Sizes")
+        ax2.set_title("Endpoint-match frequency")
         plt.setp(ax2.xaxis.get_majorticklabels(), rotation=30, ha="right")
 
         fig.suptitle(_title, fontsize=_font_size + 2, y=1.02)
@@ -607,5 +685,5 @@ def _get_colors(n: int) -> list:
     ]
     if n <= 10:
         return tableau10[:n]
-    cmap = cm.get_cmap("tab20", n)
+    cmap = plt.get_cmap("tab20", n)
     return [to_hex(cmap(i)) for i in range(n)]

@@ -15,6 +15,7 @@ from joblib import Parallel, delayed
 
 from .sdds_next_state import build_lookup
 from .sdds_run import sdds_run, sdds_run_noise
+from .utils import unpack_model
 
 
 def sdds_sim(
@@ -117,11 +118,11 @@ def sdds_sim_noise(
 
 
 def simulate(
-    F: np.ndarray,
-    varF: np.ndarray,
-    nv: np.ndarray,
-    p: int,
-    c: np.ndarray,
+    F,
+    varF: np.ndarray = None,
+    nv: np.ndarray = None,
+    p: int = None,
+    c: np.ndarray = None,
     nsteps: int = 20,
     nins: int = 1000,
     noise: float = 0.0,
@@ -134,9 +135,17 @@ def simulate(
     Calls sdds_sim (noise=0) or sdds_sim_noise (noise>0).
     This is the recommended API for all user-facing code.
 
+    Accepts either an ``SDDS`` model or the legacy raw-array form:
+
+        simulate(model, nsteps=20, nins=3000, noise=0.01)   # model object
+        simulate(F, varF, nv, p, c, nsteps=20, nins=3000)    # raw arrays
+
+    When a model is passed, ``c`` defaults to 0.9 for every node if omitted.
+
     Parameters
     ----------
-    F, varF, nv, p, c : SDDS structures from sdds_build
+    F : SDDS model, or the F truth table (raw-array form)
+    varF, nv, p, c : SDDS structures from sdds_build (raw-array form)
     nsteps  : int   - time steps per trajectory (default 20)
     nins    : int   - number of random initializations (default 1000)
     noise   : float - global noise probability (default 0.0 = clean)
@@ -148,6 +157,15 @@ def simulate(
     Y  : np.ndarray, shape (n, nsteps+1)
     My : list of np.ndarray, length nins
     """
+    _m = unpack_model(F)
+    if _m is not None:
+        if varF is not None or nv is not None:
+            raise TypeError(
+                "With an SDDS model, pass run parameters by keyword, e.g. "
+                "simulate(model, c=c, nsteps=20, nins=3000, noise=0.01).")
+        F, varF, nv, p, _ = _m
+    if c is None:
+        c = 0.9 * np.ones((2, len(nv)))
     n = F.shape[1]
     if noise > 0:
         return sdds_sim_noise(noise, F, varF, nv, p, c, n, nsteps, nins, n_jobs, seed)

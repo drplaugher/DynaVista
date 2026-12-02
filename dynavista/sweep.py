@@ -60,6 +60,7 @@ if TYPE_CHECKING:  # for annotations only; Path is imported locally at runtime
 
 from .sdds_sim import simulate
 from .truth_table_mutations import fix_node, fix_nodes
+from .utils import unpack_model
 
 
 # ---------------------------------------------------------------------------
@@ -67,13 +68,13 @@ from .truth_table_mutations import fix_node, fix_nodes
 # ---------------------------------------------------------------------------
 
 def sweep_single_nodes(
-    F: np.ndarray,
-    varF: np.ndarray,
-    nv: np.ndarray,
-    p: int,
-    c: np.ndarray,
-    node_names: list[str],
-    phenotype_nodes: list[int],
+    F,
+    varF: np.ndarray = None,
+    nv: np.ndarray = None,
+    p: int = None,
+    c: np.ndarray = None,
+    node_names: list[str] = None,
+    phenotype_nodes: list[int] = None,
     phenotype_labels: Optional[list[str]] = None,
     nsteps: int = 20,
     nins: int = 1000,
@@ -144,7 +145,22 @@ def sweep_single_nodes(
     ...     nins=1000, nsteps=20,
     ... )
     >>> print(results.head(10))
+
+    Accepts an ``SDDS`` model in place of ``F, varF, nv, p``
+    (``sweep_single_nodes(model, phenotype_nodes=[...])``); ``c`` defaults to 0.9
+    and the model's node names are used unless ``node_names`` is given.
     """
+    _m = unpack_model(F)
+    if _m is not None:
+        if varF is not None or nv is not None:
+            raise TypeError(
+                "With an SDDS model, pass parameters by keyword, e.g. "
+                "sweep_single_nodes(model, phenotype_nodes=[...]).")
+        F, varF, nv, p, _nn = _m
+        if c is None:
+            c = 0.9 * np.ones((2, len(nv)))
+        if node_names is None:
+            node_names = _nn
     n = F.shape[1]
     if values is None:
         values = list(range(p))
@@ -193,6 +209,94 @@ def sweep_single_nodes(
         if verbose:
             print(f"[sweep] CSV saved - {out}")
     return df
+
+
+def sweep_on_background(
+    F: np.ndarray,
+    varF: np.ndarray,
+    nv: np.ndarray,
+    p: int,
+    c: np.ndarray,
+    node_names: list[str],
+    phenotype_nodes: list[int],
+    phenotype_labels: Optional[list[str]] = None,
+    background: Optional[dict] = None,
+    nsteps: int = 20,
+    nins: int = 500,
+    noise: float = 0.0,
+    values: list[int] = None,
+    nodes_to_sweep: Optional[list[int]] = None,
+    n_jobs: int = 1,
+    seed: Optional[int] = None,
+    verbose: bool = True,
+) -> tuple[pd.DataFrame, pd.DataFrame, str]:
+    """
+    Single-node sweep on top of a fixed mutant background.
+
+    Runs the standard single-node sweep, but first clamps every node in
+    ``background`` to its fixed value and holds it there across all runs.
+    Each remaining node is perturbed one at a time, and all deltas are
+    measured against the unperturbed *background* baseline (mutation fixed,
+    all other nodes free) — not against true wildtype. This isolates
+    perturbation effects that are specific to the mutant context.
+
+    ``background = {}`` or ``None`` reproduces the ordinary wildtype sweep.
+
+    Parameters
+    ----------
+    F, varF, nv, p, c, node_names, phenotype_nodes, phenotype_labels :
+        Same as ``sweep_single_nodes``. Pass the *wildtype* F; the background
+        is applied here.
+    background : dict, optional
+        {node_id: value} (1-indexed), e.g. {12: 1} for KRAS-ON. Clamped nodes
+        are automatically excluded from the swept set.
+
+    Returns
+    -------
+    df_sweep : pd.DataFrame
+        Raw endpoint frequencies. The baseline row's NodeName is the
+        background label (e.g. "KRAS_ON_baseline") rather than "wildtype".
+    df_delta : pd.DataFrame
+        Deltas vs the background baseline.
+    baseline_label : str
+        Label of the baseline row (useful for downstream filtering/plots).
+    """
+    background = background or {}
+
+    if background:
+        # Build a readable label: {12:1} -> "KRAS_ON"
+        parts = []
+        for nid, val in background.items():
+            nm = node_names[nid - 1] if node_names and 1 <= nid <= len(node_names) else f"x{nid}"
+            parts.append(f"{nm}_{'ON' if val else 'OFF'}")
+        bg_label = "_".join(parts)
+        baseline_label = f"{bg_label}_baseline"
+        F_bg = fix_nodes(F, nv, p, node_value_pairs=list(background.items()))
+
+        bg_ids = set(background.keys())
+        if nodes_to_sweep is None:
+            nodes_to_sweep = [i for i in range(1, len(node_names) + 1) if i not in bg_ids]
+        else:
+            nodes_to_sweep = [i for i in nodes_to_sweep if i not in bg_ids]
+    else:
+        baseline_label = "wildtype"
+        F_bg = F
+
+    df_sweep = sweep_single_nodes(
+        F_bg, varF, nv, p=p, c=c,
+        node_names=node_names,
+        phenotype_nodes=phenotype_nodes,
+        phenotype_labels=phenotype_labels,
+        nsteps=nsteps, nins=nins, noise=noise, values=values,
+        nodes_to_sweep=nodes_to_sweep,
+        n_jobs=n_jobs, seed=seed, verbose=verbose,
+    )
+
+    if baseline_label != "wildtype":
+        df_sweep.loc[df_sweep["NodeName"] == "wildtype", "NodeName"] = baseline_label
+
+    df_delta = compute_delta(df_sweep, phenotype_labels, wt_row_label=baseline_label)
+    return df_sweep, df_delta, baseline_label
 
 
 # ---------------------------------------------------------------------------
@@ -466,7 +570,8 @@ def plot_sweep_heatmap(
     # Build row labels
     if value_col and value_col in df.columns:
         df["_label"] = df[label_col].astype(str) + " (=" + df[value_col].astype(str) + ")"
-        df.loc[df[label_col] == "wildtype", "_label"] = "wildtype"
+        baseline_rows = df[value_col].isna()
+        df.loc[baseline_rows, "_label"] = df.loc[baseline_rows, label_col].astype(str)
     else:
         df["_label"] = df[label_col].astype(str)
 

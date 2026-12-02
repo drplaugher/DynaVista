@@ -4,8 +4,8 @@ dynavista_config.py
 THIS IS THE ONLY FILE YOU NEED TO EDIT.
 
 Define your Boolean(or discrete) network, node name map, phenotype outputs, mutations,
-controls, and analysis settings here. Then open dynavista_run.ipynb and run
-it — no other files need to be touched.
+controls, and analysis settings here. Then run ``examples/run_dynavista.py`` to
+execute all models, or call ``run_from_config`` on this file directly.
 
 Rule syntax accepted (any of these, mixed freely):
     x1 | x2        OR
@@ -211,14 +211,13 @@ CONTROL_ON_MUTATIONS = False   # True = apply controls on all mutation backgroun
 
 ATTRACTOR_CSV      = "attractors_TLGL6.csv"   # pre-computed WT attractors
 
-
 # %% Stationary Distribution
 # =============================================================================
 # STATIONARY DISTRIBUTION (scalable, sampling-based)
 #
-# Estimates the long-run probability of each network state using random
-# trajectory sampling + Google-damped power iteration. Works for any
-# network size — does not enumerate 2^n states.
+# IF network is large, Estimates the long-run probability of each network state 
+# using randomtrajectory sampling + Google-damped power iteration. Works for 
+# any network size — does not enumerate 2^n states.
 #
 # RUN_STATIONARY: set to True to compute the stationary distribution.
 # SD_N_SAMPLES:   number of random trajectories (more = better estimates
@@ -230,11 +229,12 @@ ATTRACTOR_CSV      = "attractors_TLGL6.csv"   # pre-computed WT attractors
 # SD_TOP_K:       number of top attractors/fixed points to report.
 # =============================================================================
 
-RUN_STATIONARY  = True    # True to run stationary distribution analysis
-SD_N_SAMPLES    = 10000   # random trajectories
-SD_NSTEPS       = 30      # deterministic steps per trajectory (6 nodes → short)
-SD_G            = 0.9    # Google damping factor
-SD_TOP_K        = 10      # top-k states to report
+RUN_STATIONARY      = True    # True to run stationary distribution analysis
+SD_EXACT_MAX_STATES = 2**16   # use exact method when p**n <= this; else sampled
+SD_N_SAMPLES        = 10000   # (sampled only) random trajectories
+SD_NSTEPS           = 30      # (sampled only) deterministic steps per trajectory
+SD_G                = 0.9     # Google damping factor (both methods)
+SD_TOP_K            = 10      # top-k states to report
 
 
 # %% Sweep
@@ -257,7 +257,7 @@ RUN_SWEEP     = True       # True to run single-node sweep
 SWEEP_VALUES  = [0, 1]     # values to test (0 = KO, 1 = overexpression)
 SWEEP_NINS    = 500        # nins for sweep conditions (lower = faster)
 SWEEP_NODES   = None       # None = screen all nodes
-
+SWEEP_BACKGROUND = {}      # {} = wildtype sweep; e.g. {3: 1} for XXX-ON
 
 # %% Plotting
 # =============================================================================
@@ -331,3 +331,14 @@ RULES_MIXED = [
     "(x4 | (x3 & (x2+1))) & (x6+1)",                    # x5  DISC
     "x5 | x6",                                           # x6  Apoptosis
 ]
+
+
+#%% Running the code:
+    
+## run the following in your console (NOT HERE) 
+
+# import dynavista
+# print(dynavista.__version__)  # expect 0.X.0
+
+# from dynavista.config import run_from_config
+# results = run_from_config("dynavista_config_TLGL6.py")
