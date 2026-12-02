@@ -1009,7 +1009,7 @@ its PageRank-based stationary analysis.
 
 - Murrugarra D, Plaugher DR, Veliz-Cuba A. Stochastic Boolean Networks. In: Robeva R, editor. Mathematical Concepts and Methods in Modern Biology: Using Modern Discrete Models. 2nd ed. Academic Press; 2026. p. 129–151.
 
-- Murrugarra D, Aguilar B. Modeling the Stochastic Nature of Gene Regulation with Boolean Networks. In: Robeva R, Macauley M, editors. Algebraic and Combinatorial Computational Biology. Academic Press (Elsevier); 2018. p 147-175
+- Murrugarra D, Aguilar B. Stochastic Nature of Gene Regulation with Boolean Networks. In: Robeva R, Macauley M, editors. Algebraic and Combinatorial Computational Biology. Academic Press (Elsevier); 2018. p 147-175
 
 ---
 
