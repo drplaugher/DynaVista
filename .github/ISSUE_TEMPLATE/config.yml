@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation & usage guides
+    url: https://drplaugher.github.io/DynaVista
+    about: How-to and usage questions are usually answered in the docs and the README guides.
