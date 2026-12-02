@@ -1004,15 +1004,12 @@ manuscript will be added here once it is published.
 ### Methodological references
 
 DynaVista builds on the Stochastic Discrete Dynamical Systems (SDDS) framework and
-its PageRank-based stationary analysis. Please also cite:
+its PageRank-based stationary analysis. 
+- Plaugher D. An Integrated Computational Pipeline to Construct Patient-Specific Cancer Models [PhD dissertation]. University of Kentucky; 2022. [doi:10.13023/etd.2022.444](https://doi.org/10.13023/etd.2022.444)
 
-- Murrugarra D, Veliz-Cuba A, Aguilar B, Arat S, Laubenbacher R. *Modeling
-  stochasticity and variability in gene regulatory networks.* EURASIP Journal on
-  Bioinformatics and Systems Biology. 2012;2012:5.
-  [PMC3419641](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3419641/)
-- Murrugarra D, Miller J, Mueller AN. *Estimating Propensity Parameters Using Google
-  PageRank and Genetic Algorithms.* Frontiers in Neuroscience. 2016;10:513.
-  [doi:10.3389/fnins.2016.00513](https://doi.org/10.3389/fnins.2016.00513)
+- Murrugarra D, Plaugher DR, Veliz-Cuba A. Stochastic Boolean Networks. In: Robeva R, editor. Mathematical Concepts and Methods in Modern Biology: Using Modern Discrete Models. 2nd ed. Academic Press; 2026. p. 129–151.
+
+- Murrugarra D, Aguilar B. Modeling the Stochastic Nature of Gene Regulation with Boolean Networks. In: Robeva R, Macauley M, editors. Algebraic and Combinatorial Computational Biology. Academic Press (Elsevier); 2018. p 147-175
 
 ---
 
