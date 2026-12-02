@@ -1,0 +1,766 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+      
+        <link rel="prev" href="../api/">
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>Tutorials - DynaVista</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#tutorials" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="DynaVista" class="md-header__button md-logo" aria-label="DynaVista" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            DynaVista
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Tutorials
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="DynaVista" class="md-nav__button md-logo" aria-label="DynaVista" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    DynaVista
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#three-ways-to-run-a-network" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Three ways to run a network
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Three ways to run a network">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-the-config-file-no-python-required-beyond-one-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. The config file (no Python required beyond one line)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-load-a-network-from-a-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Load a network from a file
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-build-a-network-inline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Build a network inline
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#computing-attractors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Computing attractors
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worked-example-notebooks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worked example notebooks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Worked example notebooks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tlgl6-t-lgl-leukemia-apoptosis-model-6-nodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TLGL6 — T-LGL leukemia apoptosis model (6 nodes)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tlgl6-markov-validation-6-nodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TLGL6 — Markov validation (6 nodes)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#klk-lung-cancer-signaling-network-38-nodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        KLK — lung cancer signaling network (38 nodes)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#more-example-networks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        More example networks
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-note-on-controls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A note on controls
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#three-ways-to-run-a-network" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Three ways to run a network
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Three ways to run a network">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-the-config-file-no-python-required-beyond-one-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. The config file (no Python required beyond one line)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-load-a-network-from-a-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Load a network from a file
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-build-a-network-inline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Build a network inline
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#computing-attractors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Computing attractors
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worked-example-notebooks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worked example notebooks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Worked example notebooks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tlgl6-t-lgl-leukemia-apoptosis-model-6-nodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TLGL6 — T-LGL leukemia apoptosis model (6 nodes)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tlgl6-markov-validation-6-nodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TLGL6 — Markov validation (6 nodes)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#klk-lung-cancer-signaling-network-38-nodes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        KLK — lung cancer signaling network (38 nodes)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#more-example-networks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        More example networks
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-note-on-controls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A note on controls
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="tutorials">Tutorials</h1>
+<p>This page is task-oriented: it shows how to run dynavista on your own network,
+then points to fully worked example notebooks you can open and execute.</p>
+<p>If you just want the shortest possible script, see the
+<a href="../#quick-start">Quick start</a> on the home page.</p>
+<hr />
+<h2 id="three-ways-to-run-a-network">Three ways to run a network</h2>
+<p>Pick the level of control you need — they all use the same simulator underneath.</p>
+<h3 id="1-the-config-file-no-python-required-beyond-one-line">1. The config file (no Python required beyond one line)</h3>
+<p>This is the easiest path and the one most users want. Each folder under
+<code>examples/</code> contains a <code>dynavista_config_*.py</code> file. Copy one, open it, and edit the
+network rules, node names, phenotype outputs, mutations, and analysis settings —
+the file is heavily commented and is <em>the only file you need to edit</em>. Then run
+the whole pipeline (simulation, plots, attractor summary, spreadsheet output) with:</p>
+<pre><code class="language-python">from dynavista import run_from_config
+
+run_from_config(&quot;path/to/dynavista_config.py&quot;)
+</code></pre>
+<p>Accepted rule syntax is flexible — Boolean (<code>x1 | x2</code>, <code>x1 &amp; x2</code>, <code>!x1</code>), the word
+forms (<code>x1 OR x2</code>, <code>NOT x1</code>), GF(2) polynomial form from MATLAB/SMATA
+(<code>x1*x2 + x1 + x2</code>), and constants (<code>0</code>, <code>1</code>, <code>TRUE</code>, <code>FALSE</code>) can be mixed freely.</p>
+<h3 id="2-load-a-network-from-a-file">2. Load a network from a file</h3>
+<p>If your network already lives in a standard format, <code>parse_network</code> auto-detects
+it (<code>.bnet</code> BoolNet files, BooleanNet / pystablemotifs text, plain rules text, or
+adjacency / truth-table CSV) and returns the rules and node names:</p>
+<pre><code class="language-python">from dynavista import parse_network, sdds_build, simulate
+import numpy as np
+
+rules, node_names = parse_network(&quot;my_network.bnet&quot;)
+varF, nv, F = sdds_build(rules, node_names, p=2)
+
+c = 0.9 * np.ones((2, len(node_names)))       # 90% update propensity
+Y, My = simulate(F, varF, nv, p=2, c=c, nsteps=20, nins=1000, noise=0.01)
+</code></pre>
+<h3 id="3-build-a-network-inline">3. Build a network inline</h3>
+<p>Define the rules directly in Python when you want full control — this is what the
+<a href="../#quick-start">Quick start</a> does with the 6-node TLGL6 model.</p>
+<hr />
+<h2 id="computing-attractors">Computing attractors</h2>
+<p>dynavista's <code>attr_search</code> checks whether simulation endpoints match a set of
+attractors <em>you already supply</em> (see <code>load_attractors_csv</code> / <code>attr_search</code>) — it
+does not discover them from the rules. To <strong>compute</strong> attractors/fixed points
+directly from a network's update rules, use
+<a href="https://github.com/jcrozum/pystablemotifs"><code>pystablemotifs</code></a> (Rozum, Deritei,
+Park, Gómez Tejeda Zañudo, Albert, <em>pystablemotifs</em>, <em>Bioinformatics</em>, 2021;
+algorithm: Rozum et al., <em>Sci. Adv.</em> 7, eabf8124, 2021), which uses trap-space
+percolation to compute exact attractors efficiently on real biological networks.</p>
+<hr />
+<h2 id="worked-example-notebooks">Worked example notebooks</h2>
+<p>Each notebook is runnable end-to-end (<code>jupyter notebook</code>, or run headless with
+<code>jupyter nbconvert --execute</code>).</p>
+<h3 id="tlgl6-t-lgl-leukemia-apoptosis-model-6-nodes">TLGL6 — T-LGL leukemia apoptosis model (6 nodes)</h3>
+<p><code>examples/TLGL6/TLGL6_notebook.ipynb</code></p>
+<p>A full walkthrough on the smallest network: build, simulate, plot trajectories,
+identify attractors, run a single-node knockout sweep, and visualize the pairwise
+perturbation heatmap. The best place to start.</p>
+<h3 id="tlgl6-markov-validation-6-nodes">TLGL6 — Markov validation (6 nodes)</h3>
+<p><code>examples/TLGL6/markov_validation_TLGL6.ipynb</code></p>
+<p>Validates dynavista's exact Markov machinery against the MATLAB reference: the
+transition matrix and stationary distribution match to machine precision, the
+state ranking is identical, and any numbered state is decoded back to its node
+vector (<code>dec2multistate</code> / <code>multistate2dec</code>).</p>
+<h3 id="klk-lung-cancer-signaling-network-38-nodes">KLK — lung cancer signaling network (38 nodes)</h3>
+<p><code>examples/KLK/KLK_spotcheck.ipynb</code></p>
+<p>Validates the Python port against MATLAB reference output on a mid-size network:
+wildtype simulation, mutation sweeps (KRAS, LKB1, KEAP1), and stationary
+distribution comparison on the KLK model.</p>
+<h3 id="more-example-networks">More example networks</h3>
+<p>Ready-to-run config files also ship for the larger validated models — PCC_small
+(22 nodes), TLGL_large (60 nodes), and PCC_large (69 nodes) — under
+<code>examples/&lt;NETWORK&gt;/dynavista_config_&lt;NETWORK&gt;.py</code>. Run any of them with
+<code>run_from_config(...)</code> as in option 1 above.</p>
+<hr />
+<h2 id="a-note-on-controls">A note on controls</h2>
+<p>Throughout dynavista, "control" means <strong>simulating node-fixing perturbations</strong> —
+knocking a node OFF or holding it ON (<code>fix_node</code>, <code>fix_nodes</code>, <code>delete_node</code>,
+<code>delete_edge</code>, <code>apply_mutations</code>, and the sweep functions). This is a modeling
+operation on the network itself.</p>
+<p>It is <em>not</em> control <strong>theory</strong> (for example, feedback-vertex-set control that
+computes a driver set to steer a network to a target state). Those methods are
+outside the scope of the dynavista simulator and are not included here.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": [], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+    
+  </body>
+</html>
