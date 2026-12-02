@@ -1,4 +1,6 @@
-# DynaVista
+<p align="center">
+  <img src="docs/assets/logo.png" alt="DynaVista" width="380">
+</p>
 
 **Stochastic Discrete Dynamical Systems (SDDS) Simulator for Biological Networks**
 
