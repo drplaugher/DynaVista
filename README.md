@@ -997,7 +997,7 @@ df = sweep_single_nodes(..., nins=500, n_jobs=-1)
 
 If you use this software in your research, please cite the accompanying
 publication. Citation details (BibTeX and full reference) for the DynaVista
-manuscript will be added here once it is published.
+manuscript will be added here once it is published.[^1][^2]
 
 <!-- TODO: add published citation (BibTeX + reference) at publication time. -->
 
@@ -1016,3 +1016,7 @@ its PageRank-based stationary analysis.
 ## License
 
 MIT License. See LICENSE file.
+
+[^1]: publication link to be added here
+
+[^2]: Note: Claude Code (Opus 4.8) was used as a coding assistant, but all primary code was provided by the author and all results are the responsibility of the author 
