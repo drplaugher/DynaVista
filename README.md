@@ -8,7 +8,7 @@ A Python framework for Boolean and multi-state network simulation, mutation/cont
 analysis, attractor identification, and Markov chain analysis.
 
 **Authors:** Daniel Plaugher  
-**Based on:** SMATA pipeline (Plaugher 2022) and BNPBN toolbox (Shmulevich, Aguilar, Murrugarra)  
+**Based on:** SMATA pipeline (Plaugher) and BNPBN toolbox (Shmulevich, Aguilar, Murrugarra)  
 **Version:** 0.7.0
 
 [![PyPI](https://img.shields.io/pypi/v/DynaVista?label=PyPI)](https://pypi.org/project/DynaVista/)
