@@ -5,7 +5,7 @@ type: software
 authors:
   - family-names: Plaugher
     given-names: Daniel
-    affiliation: "Markey Cancer Center, University of Kentucky"
+    affiliation: "Division of Hem and Cell Therapy, Dept of Internal Med, University of Kentucky"
 version: 0.7.0
 date-released: "2026-12-15"
 license: MIT
