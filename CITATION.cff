@@ -17,4 +17,4 @@ keywords:
   - systems biology
   - gene regulatory networks
   - SDDS
-# NOTE: add `doi:` here once a Zenodo release DOI is minted (Phase F).
+DOI: "10.5281/zenodo.25204184"
